@@ -1,0 +1,3173 @@
+﻿<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Career Pathfinder - Планування кар'єри з ШІ</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="styles.css" data-timestamp="<?php echo time(); ?>">
+    <style>
+        /* Природная цветовая схема - переопределение Tailwind CSS */
+        :root {
+            --forest-green: #2E4600 !important;
+            --dense-grass: #486B00 !important;
+            --fresh-lime: #A2C523 !important;
+            --earth-brown: #7D4427 !important;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%) !important;
+            color: #343a40 !important;
+        }
+        
+        .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-indigo-500, .bg-indigo-600 {
+            background-color: #2E4600 !important;
+        }
+        
+        .text-blue-500, .text-blue-600, .text-blue-700, .text-indigo-500, .text-indigo-600 {
+            color: #2E4600 !important;
+        }
+        
+        .border-blue-500, .border-blue-600, .border-blue-700 {
+            border-color: #2E4600 !important;
+        }
+        
+        button.bg-blue-500, button.bg-blue-600, button.bg-indigo-500, button.bg-indigo-600,
+        .btn-primary, button[class*="bg-blue"], button[class*="bg-indigo"] {
+            background-color: #2E4600 !important;
+            border-color: #2E4600 !important;
+            color: white !important;
+        }
+        
+        button.bg-blue-500:hover, button.bg-blue-600:hover, button.bg-indigo-500:hover, button.bg-indigo-600:hover,
+        .btn-primary:hover, button[class*="bg-blue"]:hover, button[class*="bg-indigo"]:hover {
+            background-color: #3a5a00 !important;
+            border-color: #3a5a00 !important;
+        }
+
+        .career-graph {
+            min-height: 400px;
+        }
+
+        .skill-card {
+            transition: all 0.3s ease;
+        }
+
+            .skill-card:hover {
+                transform: translateY(-2px);
+            }
+
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 2s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .fade-enter-active, .fade-leave-active {
+            transition: opacity 0.5s;
+        }
+
+        .fade-enter-from, .fade-leave-to {
+            opacity: 0;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        
+        /* Career path styles */
+        .career-path-visualization {
+            overflow-x: auto;
+            padding: 20px;
+        }
+        
+        .career-node {
+            min-width: 150px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .career-node:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        
+        .arrow {
+            display: inline-block;
+            animation: slide 2s infinite;
+        }
+        
+        @keyframes slide {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+    <div id="app">
+        <!-- Навігація -->
+        <nav class="bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg">
+            <div class="container mx-auto px-4">
+                <div class="flex justify-between items-center py-4">
+                    <div class="flex items-center space-x-4">
+                        <div class="text-2xl font-bold">🚀 AI Career Pathfinder</div>
+                    </div>
+                    <div class="flex space-x-6" v-if="isLoggedIn">
+                        <button @click="activeTab = 'dashboard'"
+                                :class="activeTab === 'dashboard' ? 'text-yellow-300 font-semibold' : 'hover:text-gray-200'"
+                                class="transition-colors">
+                            📊 Дашборд
+                        </button>
+                        <button @click="activeTab = 'career-path'"
+                                :class="activeTab === 'career-path' ? 'text-yellow-300 font-semibold' : 'hover:text-gray-200'"
+                                class="transition-colors">
+                            🛤️ Кар'єрний шлях
+                        </button>
+                        <button @click="activeTab = 'skills'"
+                                :class="activeTab === 'skills' ? 'text-yellow-300 font-semibold' : 'hover:text-gray-200'"
+                                class="transition-colors">
+                            🎯 Навички
+                        </button>
+                        <button @click="activeTab = 'salary'"
+                                :class="activeTab === 'salary' ? 'text-yellow-300 font-semibold' : 'hover:text-gray-200'"
+                                class="transition-colors">
+                            💰 Прогноз зарплати
+                        </button>
+                        <button @click="activeTab = 'simulator'"
+                                :class="activeTab === 'simulator' ? 'text-yellow-300 font-semibold' : 'hover:text-gray-200'"
+                                class="transition-colors">
+                            🎮 Симулятор
+                        </button>
+                        <button @click="activeTab = 'profile'"
+                                :class="activeTab === 'profile' ? 'text-yellow-300 font-semibold' : 'hover:text-gray-200'"
+                                class="transition-colors">
+                            👤 Профіль
+                        </button>
+                        <button @click="activeTab = 'advice'"
+                                :class="activeTab === 'advice' ? 'text-yellow-300 font-semibold' : 'hover:text-gray-200'"
+                                class="transition-colors">
+                            💡 Поради
+                        </button>
+                        <button @click="activeTab = 'chat'"
+                                :class="activeTab === 'chat' ? 'text-yellow-300 font-semibold' : 'hover:text-gray-200'"
+                                class="transition-colors">
+                            🤖 AI Консультант
+                        </button>
+                        <button @click="logout" class="bg-red-500 hover:bg-red-600 px-4 py-2 rounded transition-colors">Вихід</button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Вміст -->
+        <div class="container mx-auto px-4 py-8">
+            <!-- Сторінка входу/реєстрації -->
+            <div v-if="!isLoggedIn" class="max-w-md mx-auto bg-white rounded-lg shadow-lg p-8">
+                <div class="text-center mb-8">
+                    <h1 class="text-3xl font-bold text-gray-800 mb-2">🚀 AI Career Pathfinder</h1>
+                    <p class="text-gray-600">Плануйте свою кар'єру з допомогою штучного інтелекту</p>
+                </div>
+
+                <!-- Форма входу -->
+                <div v-if="authMode === 'login'">
+                    <h2 class="text-2xl font-semibold mb-6 text-center">Вхід</h2>
+                    <form @submit.prevent="login">
+                        <div class="mb-4">
+                            <label class="block text-gray-700 text-sm font-bold mb-2">Email</label>
+                            <input v-model="loginForm.email" type="email" required
+                                   class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div class="mb-6">
+                            <label class="block text-gray-700 text-sm font-bold mb-2">Пароль</label>
+                            <input v-model="loginForm.password" type="password" required
+                                   class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500">
+                        </div>
+                        <button type="submit" :disabled="loading"
+                                class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg transition-colors disabled:opacity-50">
+                            <span v-if="loading" class="loading-spinner inline-block mr-2"></span>
+                            {{ loading ? 'Вхід...' : 'Увійти' }}
+                        </button>
+                    </form>
+
+                    <!-- Кнопки швидкого входу -->
+                    <div class="mt-6 border-t border-gray-200 pt-6">
+                        <h3 class="text-sm font-medium text-gray-700 text-center mb-4">Швидкий вхід (тестові користувачі)</h3>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <button @click="quickLogin('user1@test.com', 'test123')" 
+                                    class="bg-green-100 hover:bg-green-200 text-green-800 px-2 py-2 rounded border border-green-300 transition-colors">
+                                <div class="font-semibold">Alex (User1)</div>
+                                <div class="text-xs opacity-75">Trainee → Junior</div>
+                            </button>
+                            <button @click="quickLogin('user2@test.com', 'test123')" 
+                                    class="bg-blue-100 hover:bg-blue-200 text-blue-800 px-2 py-2 rounded border border-blue-300 transition-colors">
+                                <div class="font-semibold">Maria (User2)</div>
+                                <div class="text-xs opacity-75">Junior → Middle</div>
+                            </button>
+                            <button @click="quickLogin('user3@test.com', 'test123')" 
+                                    class="bg-purple-100 hover:bg-purple-200 text-purple-800 px-2 py-2 rounded border border-purple-300 transition-colors">
+                                <div class="font-semibold">Dmitro (User3)</div>
+                                <div class="text-xs opacity-75">Middle → Senior</div>
+                            </button>
+                            <button @click="quickLogin('user4@test.com', 'test123')" 
+                                    class="bg-yellow-100 hover:bg-yellow-200 text-yellow-800 px-2 py-2 rounded border border-yellow-300 transition-colors">
+                                <div class="font-semibold">Anna (User4)</div>
+                                <div class="text-xs opacity-75">Senior → Tech Lead</div>
+                            </button>
+                            <button @click="quickLogin('user5@test.com', 'test123')" 
+                                    class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 px-2 py-2 rounded border border-indigo-300 transition-colors">
+                                <div class="font-semibold">Ivan (User5)</div>
+                                <div class="text-xs opacity-75">Junior Frontend → Senior</div>
+                            </button>
+                            <button @click="quickLogin('user6@test.com', 'test123')" 
+                                    class="bg-pink-100 hover:bg-pink-200 text-pink-800 px-2 py-2 rounded border border-pink-300 transition-colors">
+                                <div class="font-semibold">Olga (User6)</div>
+                                <div class="text-xs opacity-75">Junior Backend → Senior</div>
+                            </button>
+                            <button @click="quickLogin('user7@test.com', 'test123')" 
+                                    class="bg-red-100 hover:bg-red-200 text-red-800 px-2 py-2 rounded border border-red-300 transition-colors">
+                                <div class="font-semibold">Sergiy (User7)</div>
+                                <div class="text-xs opacity-75">Middle → Tech Lead</div>
+                            </button>
+                            <button @click="quickLogin('user8@test.com', 'test123')" 
+                                    class="bg-teal-100 hover:bg-teal-200 text-teal-800 px-2 py-2 rounded border border-teal-300 transition-colors">
+                                <div class="font-semibold">Karina (User8)</div>
+                                <div class="text-xs opacity-75">Senior → Architect</div>
+                            </button>
+                            <button @click="quickLogin('user9@test.com', 'test123')" 
+                                    class="bg-orange-100 hover:bg-orange-200 text-orange-800 px-2 py-2 rounded border border-orange-300 transition-colors">
+                                <div class="font-semibold">Andriy (User9)</div>
+                                <div class="text-xs opacity-75">Tech Lead → Architect</div>
+                            </button>
+                            <button @click="quickLogin('user10@test.com', 'test123')" 
+                                    class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-2 py-2 rounded border border-gray-300 transition-colors">
+                                <div class="font-semibold">Oksana (User10)</div>
+                                <div class="text-xs opacity-75">Architect → CTO</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="mt-4 text-center text-gray-600">
+                        Немає акаунту?
+                        <button @click="authMode = 'register'" class="text-blue-500 hover:text-blue-600 font-semibold">Зареєструватися</button>
+                    </p>
+                </div>
+
+                <!-- Форма реєстрації -->
+                <div v-if="authMode === 'register'">
+                    <h2 class="text-2xl font-semibold mb-6 text-center">Реєстрація</h2>
+                    <form @submit.prevent="register">
+                        <div class="grid grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="block text-gray-700 text-sm font-bold mb-2">Ім'я</label>
+                                <input v-model="registerForm.first_name" type="text" required
+                                       class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 text-sm font-bold mb-2">Прізвище</label>
+                                <input v-model="registerForm.last_name" type="text" required
+                                       class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500">
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-gray-700 text-sm font-bold mb-2">Email</label>
+                            <input v-model="registerForm.email" type="email" required
+                                   class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div class="mb-6">
+                            <label class="block text-gray-700 text-sm font-bold mb-2">Пароль</label>
+                            <input v-model="registerForm.password" type="password" required minlength="6"
+                                   class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-blue-500">
+                        </div>
+                        <button type="submit" :disabled="loading"
+                                class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg transition-colors disabled:opacity-50">
+                            <span v-if="loading" class="loading-spinner inline-block mr-2"></span>
+                            {{ loading ? 'Реєстрація...' : 'Зареєструватися' }}
+                        </button>
+                    </form>
+                    <p class="mt-4 text-center text-gray-600">
+                        Вже є акаунт?
+                        <button @click="authMode = 'login'" class="text-blue-500 hover:text-blue-600 font-semibold">Увійти</button>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Головний інтерфейс -->
+            <div v-if="isLoggedIn">
+                <!-- Дашборд -->
+                <div v-if="activeTab === 'dashboard'" class="space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h1 class="text-3xl font-bold text-gray-800">📊 Дашборд</h1>
+                        <div class="text-gray-600">Вітаємо, {{ user.first_name }}!</div>
+                    </div>
+
+                    <!-- Прогрес кар'єри -->
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <h3 class="text-xl font-semibold mb-4">🚀 Прогрес кар'єри</h3>
+                        <div class="mb-2 flex justify-between">
+                            <span class="text-sm font-medium text-blue-600">Завершеність профілю</span>
+                            <span class="text-sm font-medium text-blue-600">{{ dashboardData.career_progress }}%</span>
+                        </div>
+                        <div class="w-full bg-blue-200 rounded-full h-2">
+                            <div class="bg-blue-500 h-2 rounded-full transition-all duration-500"
+                                 :style="{ width: dashboardData.career_progress + '%' }"></div>
+                        </div>
+                    </div>
+
+                    <!-- Сітка карток фіксованого розміру -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+                        <!-- Топ навички -->
+                        <div class="bg-white rounded-lg shadow p-6 h-80">
+                            <h3 class="text-xl font-semibold mb-4">🎯 Топ навички</h3>
+                            <div class="space-y-3 overflow-y-auto h-56" v-if="dashboardData.top_skills && dashboardData.top_skills.length">
+                                <div v-for="skill in dashboardData.top_skills" :key="skill.name" class="flex items-center">
+                                    <span class="w-20 text-xs font-medium truncate">{{ skill.name }}</span>
+                                    <div class="flex-1 mx-2 bg-gray-200 rounded-full h-2">
+                                        <div class="bg-green-500 h-2 rounded-full transition-all duration-500"
+                                             :style="{ width: skill.level + '%' }"></div>
+                                    </div>
+                                    <span class="text-xs text-gray-600">{{ skill.level }}%</span>
+                                </div>
+                            </div>
+                            <div v-else class="flex items-center justify-center h-56 text-gray-500 text-sm text-center">
+                                Додайте навички у профілі
+                            </div>
+                        </div>
+
+                        <!-- Наступні кроки -->
+                        <div class="bg-white rounded-lg shadow p-6 h-80">
+                            <h3 class="text-xl font-semibold mb-4">📋 Наступні кроки</h3>
+                            <ul class="space-y-2 overflow-y-auto h-56">
+                                <li v-for="step in dashboardData.next_steps" :key="step.id" class="flex items-start">
+                                    <span class="text-blue-500 mr-2 mt-1">→</span>
+                                    <span class="text-sm">{{ step.title }}</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <!-- Рекомендовані роботи -->
+                        <div class="bg-white rounded-lg shadow p-6 h-80">
+                            <h3 class="text-xl font-semibold mb-4">💼 Рекомендовані роботи</h3>
+                            <div class="space-y-3 overflow-y-auto h-56">
+                                <div v-for="job in dashboardData.recommended_jobs" :key="job.id"
+                                     class="border-l-4 border-blue-500 pl-3">
+                                    <h4 class="font-medium text-sm">{{ job.title }}</h4>
+                                    <p class="text-xs text-gray-600">{{ job.company }}</p>
+                                    <p class="text-xs text-green-600">Відповідність: {{ job.matchPercentage }}%</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Рекомендовані курси -->
+                        <div class="bg-white rounded-lg shadow p-6 h-80">
+                            <h3 class="text-xl font-semibold mb-4">📚 Рекомендовані курси</h3>
+                            <div class="space-y-3 overflow-y-auto h-56">
+                                <div v-for="course in dashboardData.recommended_courses" :key="course.id"
+                                     class="border-l-4 border-purple-500 pl-3">
+                                    <h4 class="font-medium text-sm">{{ course.title }}</h4>
+                                    <p class="text-xs text-gray-600">{{ course.duration }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Кар'єрний шлях -->
+                <div v-if="activeTab === 'career-path'" class="space-y-6">
+                    <h1 class="text-3xl font-bold text-gray-800">🛤️ Кар'єрний шлях</h1>
+
+                    <!-- Автоматичний кар'єрний шлях на основі профілю -->
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-xl font-semibold">🎯 Ваш кар'єрний шлях</h3>
+                            <div class="text-sm text-gray-600">
+                                Автоматично на основі даних профілю
+                            </div>
+                        </div>
+                        
+                        <div v-if="!user.current_position || !user.target_position" class="text-center py-8">
+                            <div class="text-gray-500 mb-4">
+                                <div class="text-6xl mb-2">👤</div>
+                                <p>Заповніть поточну та цільову позицію в профілі</p>
+                            </div>
+                            <button @click="activeTab = 'profile'" class="px-6 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                                📝 Перейти до профілю
+                            </button>
+                        </div>
+                        
+                        <div v-else class="space-y-4">
+                            <div class="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
+                                <div>
+                                    <div class="font-semibold text-blue-800">{{ user.current_position }}</div>
+                                    <div class="text-sm text-blue-600">Поточна позиція</div>
+                                </div>
+                                <div class="text-2xl">→</div>
+                                <div>
+                                    <div class="font-semibold text-green-800">{{ user.target_position }}</div>
+                                    <div class="text-sm text-green-600">Цільова позиція</div>
+                                </div>
+                            </div>
+                            
+                            <div class="text-center">
+                                <div class="text-lg font-semibold text-gray-800 mb-2">{{ getTransitionType() }}</div>
+                                <div class="text-sm text-gray-600">Орієнтовний час: {{ getEstimatedDuration() }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Граф кар'єрного шляху -->
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-xl font-semibold">Ваш кар'єрний граф</h3>
+                        </div>
+                        <!-- Релевантні позиції та переходи -->
+                        <div class="bg-gray-50 rounded-lg p-6">
+                            <div v-if="user.current_position && user.target_position">
+                                <!-- Динамічний карьерний шлях з ML рекомендаціями -->
+                                <div v-if="filteredCareerNodes.length > 0">
+                                    <h4 class="text-lg font-semibold mb-4">
+                                        📍 Ваш карьерний шлях
+                                        <span v-if="filteredCareerNodes.some(n => n.ml_recommended)" class="text-xs bg-gradient-to-r from-purple-500 to-blue-500 text-white px-2 py-1 rounded-full ml-2">
+                                            🤖 ML рекомендований
+                                        </span>
+                                    </h4>
+                                    
+                                    <!-- Відображення шляху як горизонтального потоку -->
+                                    <div class="flex flex-wrap items-center justify-center gap-2 mb-8">
+                                        <div v-for="(node, index) in filteredCareerNodes" :key="node.id" 
+                                             class="flex items-center">
+                                            
+                                            <!-- Позиція -->
+                                            <div class="p-4 rounded-lg border-2 min-w-[160px] text-center"
+                                                 :class="{
+                                                     'bg-green-100 border-green-500': node.isStart,
+                                                     'bg-purple-100 border-purple-500': node.isTarget,
+                                                     'bg-blue-100 border-blue-300': node.isIntermediate,
+                                                     'bg-gray-100 border-gray-300': !node.isStart && !node.isTarget && !node.isIntermediate
+                                                 }">
+                                                <div class="font-semibold">{{ node.title }}</div>
+                                                <div class="text-xs mt-1"
+                                                     :class="{
+                                                         'text-green-600': node.isStart,
+                                                         'text-purple-600': node.isTarget,
+                                                         'text-blue-600': node.isIntermediate,
+                                                         'text-gray-600': !node.isStart && !node.isTarget && !node.isIntermediate
+                                                     }">
+                                                    <span v-if="node.isStart">🎯 Поточна позиція</span>
+                                                    <span v-else-if="node.isTarget">🚀 Цільова позиція</span>
+                                                    <span v-else-if="node.isIntermediate">⚡ Проміжний крок</span>
+                                                    <span v-else>{{ index + 1 }} крок</span>
+                                                </div>
+                                                <div v-if="node.step_duration" class="text-xs text-gray-500 mt-1">
+                                                    ⏰ {{ node.step_duration }}
+                                                </div>
+                                                <div v-if="node.transition_probability" class="text-xs text-gray-500">
+                                                    📊 {{ node.transition_probability }}
+                                                </div>
+                                            </div>
+                                            
+                                            <!-- Стрілка (якщо не останній елемент) -->
+                                            <div v-if="index < filteredCareerNodes.length - 1" 
+                                                 class="text-3xl text-gray-400 mx-2">
+                                                →
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Додаткова інформація про ML рекомендації -->
+                                    <div v-if="filteredCareerNodes.some(n => n.ml_recommended)" 
+                                         class="bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-200 rounded-lg p-4 mb-4">
+                                        <div class="flex items-center mb-2">
+                                            <span class="text-purple-600 mr-2">🤖</span>
+                                            <h5 class="font-semibold text-purple-800">ML Аналіз</h5>
+                                        </div>
+                                        <div class="text-sm text-purple-700">
+                                            Цей шлях був оптимізований з використанням машинного навчання на основі вашого профілю та досвіду тисяч успішних кар'єрних переходів.
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Fallback якщо шлях ще не згенерований -->
+                                <div v-else>
+                                    <h4 class="text-lg font-semibold mb-4">📍 Ваш карьерний шлях</h4>
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                                        <div class="p-4 rounded-lg border-2 bg-green-100 border-green-500">
+                                            <div class="font-semibold">{{ user.current_position }}</div>
+                                            <div class="text-sm text-gray-600 mt-1">Поточна позиція</div>
+                                            <div class="text-xs text-green-600 mt-2 font-medium">🎯 Тут ви зараз</div>
+                                        </div>
+                                        
+                                        <div class="flex items-center justify-center">
+                                            <div class="text-4xl text-gray-400">→</div>
+                                        </div>
+                                        
+                                        <div class="p-4 rounded-lg border-2 bg-purple-100 border-purple-500">
+                                            <div class="font-semibold">{{ user.target_position }}</div>
+                                            <div class="text-sm text-gray-600 mt-1">Цільова позиція</div>
+                                            <div class="text-xs text-purple-600 mt-2 font-medium">🚀 Ваша мета</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Інформація про перехід -->
+                                <h4 class="text-lg font-semibold mb-4">🔗 План переходу</h4>
+                                <div class="p-4 bg-white rounded-lg border border-gray-200">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <span class="font-medium">
+                                            {{ user.current_position }} → {{ user.target_position }}
+                                        </span>
+                                        <span class="text-sm px-2 py-1 bg-blue-100 text-blue-800 rounded">
+                                            {{ getTransitionDuration() }} міс.
+                                        </span>
+                                    </div>
+                                    <div class="text-sm text-gray-600">
+                                        Ймовірність успіху: {{ getTransitionProbability() }}% | 
+                                        Складність: {{ getTransitionDifficulty() }}/10
+                                    </div>
+                                    <div class="text-xs text-gray-500 mt-2">
+                                        Потрібні навички: {{ getRequiredSkillsForTarget().join(', ') }}
+                                    </div>
+                                </div>
+                            </div>
+                            <div v-else class="text-center text-gray-500 p-8">
+                                <div class="text-4xl mb-4">👤</div>
+                                <p>Заповніть поточну та цільову позицію в профілі для отримання плану переходу</p>
+                                <button @click="activeTab = 'profile'" class="mt-4 px-6 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                                    📝 Перейти до профілю
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Навички -->
+                <div v-if="activeTab === 'skills'" class="space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h1 class="text-3xl font-bold text-gray-800">🎯 Аналіз навичок</h1>
+                        <div class="text-sm text-gray-600">Автоматично на основі даних профілю</div>
+                    </div>
+
+                    <!-- Поточні навички з профілю -->
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <h3 class="text-xl font-semibold mb-4">💪 Ваші поточні навички</h3>
+                        
+                        <div v-if="!user.skills || user.skills.length === 0" class="text-center py-8">
+                            <div class="text-gray-500 mb-4">
+                                <div class="text-6xl mb-2">🎯</div>
+                                <p>Додайте навички у своєму профілі</p>
+                            </div>
+                            <button @click="activeTab = 'profile'" class="px-6 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                                📝 Перейти до профілю
+                            </button>
+                        </div>
+
+                        <div v-else class="space-y-3">
+                            <div v-for="(skill, index) in user.skills" :key="index"
+                                 class="flex items-center p-3 bg-gray-50 rounded">
+                                <div class="flex items-center flex-1">
+                                    <span class="w-32 font-medium">{{ skill.name }}</span>
+                                    <div class="flex-1 mx-4 bg-gray-200 rounded-full h-2">
+                                        <div class="bg-blue-500 h-2 rounded-full transition-all"
+                                             :style="{ width: skill.level + '%' }"></div>
+                                    </div>
+                                    <span class="text-sm font-semibold w-12">{{ skill.level }}%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+
+                    <!-- Трендові навички -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-xl font-semibold mb-4">📈 Трендові навички</h3>
+                            <div class="space-y-3">
+                                <div v-for="skill in trendingSkills" :key="skill.id" class="flex justify-between items-center">
+                                    <div>
+                                        <p class="font-medium">{{ skill.name }}</p>
+                                        <p class="text-xs text-gray-600">{{ skill.category }}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <span class="text-sm font-semibold text-green-600">+{{ skill.growth }}%</span>
+                                        <div class="text-xs text-gray-500">Ринковий тренд</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-xl font-semibold mb-4">🎓 Рекомендовані курси</h3>
+                            <div class="space-y-3">
+                                <div v-for="course in recommendedCourses" :key="course.id" class="border-l-4 border-purple-500 pl-3">
+                                    <p class="font-medium">{{ course.title }}</p>
+                                    <p class="text-sm text-gray-600">{{ course.platform || 'Різні платформи' }}</p>
+                                    <p class="text-xs text-purple-600">{{ course.duration || '4-8 тижнів' }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Симулятор -->
+                <div v-if="activeTab === 'simulator'" class="space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h1 class="text-3xl font-bold text-gray-800">🚀 Карьерный симулятор</h1>
+                        <div class="text-sm text-gray-600">Автоматично на основі даних профілю</div>
+                    </div>
+
+                    <!-- Автоматичні параметри симуляції -->
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div v-if="!user.current_position || !user.target_position || !user.skills || user.skills.length === 0" class="text-center py-8">
+                            <div class="text-gray-500 mb-4">
+                                <div class="text-6xl mb-2">🎮</div>
+                                <p>Заповніть профіль для запуску симуляції</p>
+                                <p class="text-sm mt-2">Потрібна поточна і цільова позиція, а також навички</p>
+                            </div>
+                            <button @click="activeTab = 'profile'" class="px-6 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                                📝 Перейти до профілю
+                            </button>
+                        </div>
+
+                        <div v-else>
+                            <h3 class="text-xl font-semibold mb-4">🎯 Параметри симуляції</h3>
+                            
+                            <!-- Показ поточних параметрів -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <h4 class="font-semibold mb-2">👤 Ваш профіль</h4>
+                                    <div class="space-y-2 text-sm">
+                                        <div><span class="text-gray-600">Поточна позиція:</span> {{ user.current_position }}</div>
+                                        <div><span class="text-gray-600">Цільова позиція:</span> {{ user.target_position }}</div>
+                                        <div><span class="text-gray-600">Локація:</span> {{ getLocationName(user.location) }}</div>
+                                        <div><span class="text-gray-600">Галузь:</span> {{ getIndustryName(user.industry) }}</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <h4 class="font-semibold mb-2">🎯 Ваші навички</h4>
+                                    <div class="space-y-1 text-sm">
+                                        <div v-for="skill in user.skills.slice(0, 5)" :key="skill.name" class="flex justify-between">
+                                            <span>{{ skill.name }}</span>
+                                            <span class="text-gray-600">{{ skill.level }}%</span>
+                                        </div>
+                                        <div v-if="user.skills.length > 5" class="text-gray-500 text-xs">
+                                            ... та ще {{ user.skills.length - 5 }} навичок
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Додаткові параметри для симуляції -->
+                            <div class="border-t pt-4 mt-4">
+                                <h4 class="font-semibold mb-3">🎮 Що якщо додати до вашого профілю:</h4>
+                                
+                                <!-- Технічні навички -->
+                                <div class="mb-4">
+                                    <label class="block text-sm font-medium mb-2">💻 Мови програмування:</label>
+                                    <div class="flex flex-wrap gap-2">
+                                        <label v-for="skill in ['Python', 'JavaScript', 'TypeScript', 'Java', 'C#', 'Go', 'Rust', 'PHP']" 
+                                               :key="skill" class="inline-flex items-center">
+                                            <input type="checkbox" :value="skill" v-model="simulationParams.programming_skills" 
+                                                   class="mr-2">
+                                            <span class="text-sm">{{ skill }}</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <!-- Фреймворки та технології -->
+                                <div class="mb-4">
+                                    <label class="block text-sm font-medium mb-2">🛠️ Фреймворки та технології:</label>
+                                    <div class="flex flex-wrap gap-2">
+                                        <label v-for="skill in ['React', 'Vue.js', 'Angular', 'Node.js', 'Django', 'FastAPI', 'Spring Boot', 'Docker', 'Kubernetes']" 
+                                               :key="skill" class="inline-flex items-center">
+                                            <input type="checkbox" :value="skill" v-model="simulationParams.framework_skills" 
+                                                   class="mr-2">
+                                            <span class="text-sm">{{ skill }}</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <!-- Cloud та DevOps -->
+                                <div class="mb-4">
+                                    <label class="block text-sm font-medium mb-2">☁️ Cloud та DevOps:</label>
+                                    <div class="flex flex-wrap gap-2">
+                                        <label v-for="skill in ['AWS', 'Azure', 'Google Cloud', 'CI/CD', 'Terraform', 'Jenkins', 'GitLab', 'Kubernetes']" 
+                                               :key="skill" class="inline-flex items-center">
+                                            <input type="checkbox" :value="skill" v-model="simulationParams.cloud_skills" 
+                                                   class="mr-2">
+                                            <span class="text-sm">{{ skill }}</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <!-- AI/ML та Data -->
+                                <div class="mb-4">
+                                    <label class="block text-sm font-medium mb-2">🤖 AI/ML та Data Science:</label>
+                                    <div class="flex flex-wrap gap-2">
+                                        <label v-for="skill in ['Machine Learning', 'Deep Learning', 'TensorFlow', 'PyTorch', 'Data Science', 'Big Data', 'Blockchain', 'Web3']" 
+                                               :key="skill" class="inline-flex items-center">
+                                            <input type="checkbox" :value="skill" v-model="simulationParams.ai_skills" 
+                                                   class="mr-2">
+                                            <span class="text-sm">{{ skill }}</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button @click="runSimulation" :disabled="simulationLoading"
+                                    class="w-full bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-6 rounded-lg transition-colors disabled:opacity-50">
+                                <span v-if="simulationLoading" class="loading-spinner inline-block mr-2"></span>
+                                {{ simulationLoading ? 'Симуляція...' : '🚀 Запустити симуляцію з обраними параметрами' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Результати симуляції -->
+                    <div v-if="simulationResults" class="space-y-6">
+                        <!-- Зарплата -->
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-xl font-semibold mb-4">💰 Прогноз зарплати</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div class="text-center">
+                                    <div class="text-2xl font-bold text-gray-800">{{ simulationResults.currentSalary }}к</div>
+                                    <div class="text-sm text-gray-600">Поточна зарплата</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-3xl font-bold text-green-600">{{ simulationResults.projectedSalary }}к</div>
+                                    <div class="text-sm text-gray-600">Прогнозована зарплата</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-2xl font-bold" :class="simulationResults.salaryIncrease >= 0 ? 'text-green-600' : 'text-red-600'">
+                                        {{ simulationResults.salaryIncrease >= 0 ? '+' : '' }}{{ simulationResults.salaryIncrease }}%
+                                    </div>
+                                    <div class="text-sm text-gray-600">Зміна зарплати</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Можливості -->
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-xl font-semibold mb-4">💼 Ринкові можливості</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div v-for="opportunity in simulationResults.opportunities" :key="opportunity.id"
+                                     class="border rounded-lg p-4 hover:shadow-md transition-shadow">
+                                    <h4 class="font-semibold">{{ opportunity.title }}</h4>
+                                    <p class="text-sm text-gray-600">{{ opportunity.company }}</p>
+                                    <div class="mt-2 flex justify-between items-center">
+                                        <span class="text-lg font-bold text-green-600">{{ opportunity.salary }}к грн</span>
+                                        <span class="text-sm bg-blue-100 text-blue-800 px-2 py-1 rounded">
+                                            {{ opportunity.matchScore }}% відповідність
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Кар'єрні етапи -->
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-xl font-semibold mb-4">🎯 Кар'єрні етапи</h3>
+                            <div class="space-y-4">
+                                <div v-for="milestone in simulationResults.careerMilestones" :key="milestone.year"
+                                     class="flex items-start">
+                                    <div class="bg-blue-500 text-white rounded-full w-8 h-8 flex items-center justify-center text-sm font-bold mr-4">
+                                        {{ milestone.year.split(' ')[1] }}
+                                    </div>
+                                    <div>
+                                        <h4 class="font-semibold">{{ milestone.position }}</h4>
+                                        <p class="text-sm text-gray-600">{{ milestone.description }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Профіль -->
+                <!-- Прогноз зарплати -->
+                <div v-if="activeTab === 'salary'" class="space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h1 class="text-3xl font-bold text-gray-800">💰 Прогноз зарплати</h1>
+                        <div class="text-sm text-gray-600">Автоматично на основі даних профілю</div>
+                    </div>
+
+                    <!-- Автоматичний прогноз -->
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div v-if="!user.current_position || !user.target_position" class="text-center py-8">
+                            <div class="text-gray-500 mb-4">
+                                <div class="text-6xl mb-2">💰</div>
+                                <p>Встановіть поточну та цільову позицію в профілі для прогнозу зарплати</p>
+                            </div>
+                            <button @click="activeTab = 'profile'" class="px-6 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                                📝 Перейти до профілю
+                            </button>
+                        </div>
+
+                        <div v-else>
+                            <h3 class="text-xl font-semibold mb-4">🎯 Прогноз на основі вашого профілю</h3>
+                            
+                            <!-- Показ поточних параметрів -->
+                            <div class="bg-gray-50 p-4 rounded-lg mb-6">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                    <div><span class="text-gray-600">Поточна позиція:</span> <span class="font-semibold">{{ user.current_position }}</span></div>
+                                    <div><span class="text-gray-600">Цільова позиція:</span> <span class="font-semibold">{{ user.target_position }}</span></div>
+                                    <div><span class="text-gray-600">Локація:</span> <span class="font-semibold">{{ getLocationName(user.location) }}</span></div>
+                                    <div><span class="text-gray-600">Очікувана зарплата:</span> <span class="font-semibold">{{ user.expected_salary || 'Не вказано' }}</span></div>
+                                </div>
+                            </div>
+
+                            <button @click="generateSalaryPrediction" 
+                                    :disabled="salaryLoading"
+                                    class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-lg transition-colors disabled:opacity-50">
+                                <span v-if="salaryLoading" class="loading-spinner inline-block mr-2"></span>
+                                {{ salaryLoading ? 'Генерація прогнозу...' : '📊 Створити прогноз на основі профілю' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Результати прогнозу -->
+                    <div v-if="salaryPrediction" class="space-y-6">
+                        <!-- Ключові показники -->
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-xl font-semibold mb-4">Ключові показники</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                                <div class="text-center">
+                                    <div class="text-2xl font-bold text-blue-600">{{ salaryPrediction.current_salary }}к</div>
+                                    <div class="text-sm text-gray-600">Поточна зарплата</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-2xl font-bold text-green-600">{{ salaryPrediction.projected_salary_5y }}к</div>
+                                    <div class="text-sm text-gray-600">Через 5 років</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-2xl font-bold text-purple-600">{{ salaryPrediction.total_growth_percent }}%</div>
+                                    <div class="text-sm text-gray-600">Загальне зростання</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-2xl font-bold text-orange-600">{{ salaryPrediction.avg_yearly_growth }}%</div>
+                                    <div class="text-sm text-gray-600">Щорічне зростання</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Графік зростання зарплати -->
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-xl font-semibold mb-4">Прогноз зростання зарплати</h3>
+                            <div class="h-80">
+                                <canvas id="salaryChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Порівняння двох сценаріїв -->
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-xl font-semibold mb-4">Порівняння сценаріїв</h3>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                <!-- Без кар'єрного росту -->
+                                <div class="border border-red-200 rounded-lg p-4">
+                                    <h4 class="font-semibold text-red-600 mb-3">Без кар'єрного росту</h4>
+                                    <div class="space-y-2">
+                                        <div v-for="(item, index) in (salaryPrediction.scenario_no_growth || [])" :key="index" class="flex justify-between">
+                                            <span>{{ (item && item.year !== undefined) ? (item.year === 0 ? 'Зараз' : `Рік ${item.year}`) : `Етап ${index + 1}` }}:</span>
+                                            <span class="font-semibold">{{ (item && item.salary_grn) ? item.salary_grn.toLocaleString() : '0' }} тис. грн</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- З кар'єрним ростом -->
+                                <div class="border border-green-200 rounded-lg p-4">
+                                    <h4 class="font-semibold text-green-600 mb-3">З кар'єрним ростом</h4>
+                                    <div class="space-y-2">
+                                        <div v-for="(item, index) in (salaryPrediction.scenario_with_growth || [])" :key="index" class="flex justify-between">
+                                            <span>{{ (item && item.year !== undefined) ? (item.year === 0 ? 'Зараз' : `Рік ${item.year}`) : `Етап ${index + 1}` }}:</span>
+                                            <span class="font-semibold">{{ (item && item.salary_grn) ? item.salary_grn.toLocaleString() : '0' }} тис. грн</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Ключові цифри -->
+                            <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div class="bg-red-50 p-4 rounded-lg text-center">
+                                    <div class="text-2xl font-bold text-red-600">{{ salaryPrediction.projected_salary_5y_no_growth }}к</div>
+                                    <div class="text-sm text-gray-600">Без кар'єрного росту</div>
+                                </div>
+                                <div class="bg-green-50 p-4 rounded-lg text-center">
+                                    <div class="text-2xl font-bold text-green-600">{{ salaryPrediction.projected_salary_5y_with_growth }}к</div>
+                                    <div class="text-sm text-gray-600">З кар'єрним ростом</div>
+                                </div>
+                                <div class="bg-blue-50 p-4 rounded-lg text-center">
+                                    <div class="text-2xl font-bold text-blue-600">+{{ salaryPrediction.difference_grn }}к</div>
+                                    <div class="text-sm text-gray-600">Вигода від росту</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Insights -->
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-xl font-semibold mb-4">Аналітичні висновки</h3>
+                            <ul class="space-y-2">
+                                <li v-for="insight in salaryPrediction.insights" :key="insight" class="flex items-start">
+                                    <span class="text-blue-500 mr-2">•</span>
+                                    <span>{{ insight }}</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="activeTab === 'profile'" class="space-y-6">
+                    <h1 class="text-3xl font-bold text-gray-800">👤 Профіль користувача</h1>
+
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <h3 class="text-xl font-semibold mb-4">📝 Основна інформація</h3>
+
+                        <form @submit.prevent="updateProfile" class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Ім'я:</label>
+                                    <input v-model="profileForm.first_name" type="text" required
+                                           class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Прізвище:</label>
+                                    <input v-model="profileForm.last_name" type="text" required
+                                           class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Email:</label>
+                                <input v-model="profileForm.email" type="email" readonly
+                                       class="w-full px-3 py-2 border rounded bg-gray-100">
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Поточна позиція:</label>
+                                    <input type="text" 
+                                           v-model="profileForm.current_position"
+                                           list="current-positions-list"
+                                           class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500"
+                                           placeholder="Введіть або оберіть позицію">
+                                    <datalist id="current-positions-list">
+                                        <option v-for="position in allPositions" :key="'profile-current-' + position.id" :value="position.title">
+                                            {{ position.title }} ({{ position.salary_min }}-{{ position.salary_max }}k грн)
+                                        </option>
+                                    </datalist>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Цільова позиція:</label>
+                                    <input type="text" 
+                                           v-model="profileForm.target_position"
+                                           list="target-positions-list"
+                                           class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500"
+                                           placeholder="Введіть або оберіть цільову позицію">
+                                    <datalist id="target-positions-list">
+                                        <option v-for="position in allPositions" :key="'profile-target-' + position.id" :value="position.title">
+                                            {{ position.title }} ({{ position.salary_min }}-{{ position.salary_max }}k грн)
+                                        </option>
+                                    </datalist>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Рівень досвіду:</label>
+                                    <select v-model="profileForm.experience_level"
+                                            class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                                        <option value="intern">Стажер</option>
+                                        <option value="junior">Junior</option>
+                                        <option value="middle">Middle</option>
+                                        <option value="senior">Senior</option>
+                                        <option value="lead">Lead</option>
+                                        <option value="architect">Architect</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Локація:</label>
+                                    <select v-model="profileForm.location"
+                                            class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                                        <option value="kyiv">Київ</option>
+                                        <option value="lviv">Львів</option>
+                                        <option value="kharkiv">Харків</option>
+                                        <option value="odesa">Одеса</option>
+                                        <option value="dnipro">Дніпро</option>
+                                        <option value="remote">Віддалено</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Галузь:</label>
+                                    <select v-model="profileForm.industry"
+                                            class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                                        <option value="">Виберіть галузь</option>
+                                        <option value="fintech">Фінтех</option>
+                                        <option value="banking">Банківництво</option>
+                                        <option value="gaming">Ігрова індустрія</option>
+                                        <option value="ai">Штучний інтелект</option>
+                                        <option value="healthcare">Медицина</option>
+                                        <option value="education">Освіта</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Очікувана зарплата:</label>
+                                <input v-model="profileForm.expected_salary" type="text" placeholder="наприклад: 50-70к грн"
+                                       class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                            </div>
+
+                            <button type="submit" :disabled="profileLoading"
+                                    class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-lg transition-colors disabled:opacity-50">
+                                <span v-if="profileLoading" class="loading-spinner inline-block mr-2"></span>
+                                {{ profileLoading ? 'Збереження...' : 'Зберегти зміни' }}
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Навички -->
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <h3 class="text-xl font-semibold mb-4">🎯 Навички</h3>
+
+                        <!-- Список навичок -->
+                        <div v-if="profileForm.skills && profileForm.skills.length" class="space-y-3 mb-4">
+                            <div v-for="(skill, index) in profileForm.skills" :key="index"
+                                 class="p-3 bg-gray-50 rounded">
+                                
+                                <!-- Звичайний режим перегляду -->
+                                <div v-if="editingSkillIndex !== index" class="flex items-center justify-between">
+                                    <div class="flex-1 mr-4">
+                                        <span class="font-medium">{{ skill.name }}</span>
+                                        <div class="flex items-center mt-1">
+                                            <div class="flex-1 bg-gray-200 rounded-full h-2 mr-3">
+                                                <div class="bg-blue-500 h-2 rounded-full" :style="{ width: skill.level + '%' }"></div>
+                                            </div>
+                                            <span class="text-sm text-gray-600 w-12">{{ skill.level }}%</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center space-x-2">
+                                        <button @click="editSkill(index)" class="text-blue-600 hover:text-blue-800" title="Редагувати навичку">
+                                            ✏️
+                                        </button>
+                                        <button @click="removeSkill(index)" class="text-red-600 hover:text-red-800" title="Видалити навичку">
+                                            🗑️
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Режим редагування -->
+                                <div v-else class="space-y-3">
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <select v-model="editingSkill.name" class="px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                                            <option value="">Оберіть навичку</option>
+                                            <optgroup label="Програмування">
+                                                <option value="Python">Python</option>
+                                                <option value="JavaScript">JavaScript</option>
+                                                <option value="Java">Java</option>
+                                                <option value="TypeScript">TypeScript</option>
+                                                <option value="C#">C#</option>
+                                                <option value="Go">Go</option>
+                                                <option value="Rust">Rust</option>
+                                                <option value="PHP">PHP</option>
+                                            </optgroup>
+                                            <optgroup label="Frontend">
+                                                <option value="React">React</option>
+                                                <option value="Vue.js">Vue.js</option>
+                                                <option value="Angular">Angular</option>
+                                                <option value="HTML">HTML</option>
+                                                <option value="CSS">CSS</option>
+                                            </optgroup>
+                                            <optgroup label="Backend">
+                                                <option value="Node.js">Node.js</option>
+                                                <option value="Django">Django</option>
+                                                <option value="Flask">Flask</option>
+                                                <option value="Spring Boot">Spring Boot</option>
+                                            </optgroup>
+                                            <optgroup label="Database">
+                                                <option value="SQL">SQL</option>
+                                                <option value="PostgreSQL">PostgreSQL</option>
+                                                <option value="MySQL">MySQL</option>
+                                                <option value="MongoDB">MongoDB</option>
+                                            </optgroup>
+                                            <optgroup label="DevOps">
+                                                <option value="Docker">Docker</option>
+                                                <option value="Kubernetes">Kubernetes</option>
+                                                <option value="AWS">AWS</option>
+                                                <option value="CI/CD">CI/CD</option>
+                                            </optgroup>
+                                        </select>
+                                        <select v-model="editingSkill.level" class="px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                                            <option value="">Рівень</option>
+                                            <option value="20">Початківець (20%)</option>
+                                            <option value="40">Базовий (40%)</option>
+                                            <option value="60">Середній (60%)</option>
+                                            <option value="80">Просунутий (80%)</option>
+                                            <option value="95">Експерт (95%)</option>
+                                        </select>
+                                    </div>
+                                    <div class="flex items-center space-x-2">
+                                        <button @click="saveSkillEdit(index)" 
+                                                :disabled="!editingSkill.name || !editingSkill.level"
+                                                class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded transition-colors disabled:opacity-50">
+                                            ✅ Зберегти
+                                        </button>
+                                        <button @click="cancelSkillEdit()" 
+                                                class="bg-gray-500 hover:bg-gray-600 text-white px-3 py-1 rounded transition-colors">
+                                            ❌ Скасувати
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Додавання нової навички -->
+                        <div class="border-t pt-4">
+                            <h4 class="font-semibold mb-3">➕ Додати навичку</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <select v-model="profileNewSkill.name" class="px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                                    <option value="">Оберіть навичку</option>
+                                    <optgroup label="Програмування">
+                                        <option value="Python">Python</option>
+                                        <option value="JavaScript">JavaScript</option>
+                                        <option value="Java">Java</option>
+                                        <option value="TypeScript">TypeScript</option>
+                                        <option value="C#">C#</option>
+                                        <option value="Go">Go</option>
+                                        <option value="Rust">Rust</option>
+                                    </optgroup>
+                                    <optgroup label="Frontend">
+                                        <option value="React">React</option>
+                                        <option value="Vue.js">Vue.js</option>
+                                        <option value="Angular">Angular</option>
+                                        <option value="HTML">HTML</option>
+                                        <option value="CSS">CSS</option>
+                                    </optgroup>
+                                    <optgroup label="Backend">
+                                        <option value="Node.js">Node.js</option>
+                                        <option value="Django">Django</option>
+                                        <option value="FastAPI">FastAPI</option>
+                                        <option value="Flask">Flask</option>
+                                    </optgroup>
+                                    <optgroup label="База даних">
+                                        <option value="SQL">SQL</option>
+                                        <option value="PostgreSQL">PostgreSQL</option>
+                                        <option value="MongoDB">MongoDB</option>
+                                        <option value="Redis">Redis</option>
+                                    </optgroup>
+                                    <optgroup label="DevOps">
+                                        <option value="Docker">Docker</option>
+                                        <option value="Kubernetes">Kubernetes</option>
+                                        <option value="AWS">AWS</option>
+                                        <option value="CI/CD">CI/CD</option>
+                                    </optgroup>
+                                </select>
+                                <select v-model="profileNewSkill.level" class="px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                                    <option value="">Рівень</option>
+                                    <option value="20">Початківець (20%)</option>
+                                    <option value="40">Базовий (40%)</option>
+                                    <option value="60">Середній (60%)</option>
+                                    <option value="80">Просунутий (80%)</option>
+                                    <option value="95">Експерт (95%)</option>
+                                </select>
+                                <button @click="addSkill" 
+                                        :disabled="!profileNewSkill.name || !profileNewSkill.level"
+                                        class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded transition-colors disabled:opacity-50">
+                                    Додати
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        <!-- Конкретні поради -->
+        <div v-if="activeTab === 'advice'" class="space-y-6">
+            <div class="flex justify-between items-center">
+                <h1 class="text-3xl font-bold text-gray-800">💡 Конкретні поради для розвитку</h1>
+                <button @click="loadConcreteAdvice" 
+                        class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition-colors"
+                        :disabled="adviceLoading">
+                    <span v-if="adviceLoading" class="loading-spinner inline-block mr-2"></span>
+                    Оновити поради
+                </button>
+            </div>
+
+            <div v-if="concreteAdvice" class="space-y-6">
+                <!-- Негайні дії -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-2xl font-semibold text-red-600 mb-4">🚨 Негайні дії</h2>
+                    <div class="grid gap-4">
+                        <div v-for="action in concreteAdvice.immediate_actions" :key="action.action" 
+                             class="border border-red-200 rounded-lg p-4 bg-red-50">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="font-semibold text-lg">{{ action.action }}</h3>
+                                <span :class="action.priority === 'high' ? 'bg-red-500' : action.priority === 'medium' ? 'bg-yellow-500' : 'bg-green-500'"
+                                      class="px-2 py-1 text-white text-xs rounded-full">
+                                    {{ action.priority === 'high' ? 'Високий' : action.priority === 'medium' ? 'Середній' : 'Низький' }}
+                                </span>
+                            </div>
+                            <p class="text-gray-700 mb-2">{{ action.description }}</p>
+                            <p class="text-sm text-gray-500">⏱️ {{ action.timeline }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Курси та сертифікації -->
+                <div v-if="concreteAdvice.courses_and_certifications.length" class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-2xl font-semibold text-blue-600 mb-4">📚 Рекомендовані курси</h2>
+                    <div class="grid gap-4">
+                        <div v-for="course in concreteAdvice.courses_and_certifications" :key="course.course" 
+                             class="border border-blue-200 rounded-lg p-4 bg-blue-50">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="font-semibold text-lg">{{ course.course }}</h3>
+                                <span class="bg-blue-500 px-2 py-1 text-white text-xs rounded-full">{{ course.cost }}</span>
+                            </div>
+                            <p class="text-gray-700 mb-2">{{ course.provider }} • {{ course.duration }}</p>
+                            <a v-if="course.url" :href="course.url" target="_blank" 
+                               class="text-blue-600 hover:text-blue-800 text-sm underline">
+                                Перейти до курсу →
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Проекти мрії -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-2xl font-semibold text-purple-600 mb-4">🚀 Проекти для портфоліо</h2>
+                    <div class="grid gap-4">
+                        <div v-for="project in concreteAdvice.project_ideas" :key="project.project" 
+                             class="border border-purple-200 rounded-lg p-4 bg-purple-50">
+                            <h3 class="font-semibold text-lg mb-2">{{ project.project }}</h3>
+                            <p class="text-gray-700 mb-3">{{ project.description }}</p>
+                            <div class="mb-3">
+                                <span class="text-sm font-medium text-gray-600">Технології: </span>
+                                <span v-for="tech in project.technologies" :key="tech" 
+                                      class="inline-block bg-gray-200 rounded-full px-2 py-1 text-xs mr-1 mb-1">
+                                    {{ tech }}
+                                </span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-green-600">💰 {{ project.impact }}</span>
+                                <span class="text-gray-500">⏱️ {{ project.timeline }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Нетворкінг -->
+                <div v-if="concreteAdvice.networking.length" class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-2xl font-semibold text-green-600 mb-4">🤝 Нетворкінг події</h2>
+                    <div class="grid gap-4">
+                        <div v-for="event in concreteAdvice.networking" :key="event.event" 
+                             class="border border-green-200 rounded-lg p-4 bg-green-50">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="font-semibold text-lg">{{ event.event }}</h3>
+                                <span class="bg-green-500 px-2 py-1 text-white text-xs rounded-full">{{ event.cost }}</span>
+                            </div>
+                            <p class="text-gray-700 mb-2">{{ event.description }}</p>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600">📍 {{ event.location }}</span>
+                                <span class="text-green-600">{{ event.value }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Кар'єрне планування -->
+                <div v-if="concreteAdvice.career_planning.length" class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-2xl font-semibold text-indigo-600 mb-4">🎯 Кар'єрний план</h2>
+                    <div class="space-y-4">
+                        <div v-for="milestone in concreteAdvice.career_planning" :key="milestone.milestone" 
+                             class="border border-indigo-200 rounded-lg p-4 bg-indigo-50">
+                            <h3 class="font-semibold text-lg mb-2">{{ milestone.milestone }}</h3>
+                            <div class="mb-2">
+                                <span class="text-sm font-medium text-gray-600">Вимоги: </span>
+                                <ul class="list-disc list-inside text-sm text-gray-700">
+                                    <li v-for="req in milestone.requirements" :key="req">{{ req }}</li>
+                                </ul>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="text-green-600">💰 {{ milestone.salary_expectation }}</span>
+                                <span class="text-indigo-600">{{ milestone.action_plan }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Радикальні зміни -->
+                <div v-if="concreteAdvice.radical_changes.length" class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-2xl font-semibold text-orange-600 mb-4">⚡ Радикальні зміни</h2>
+                    <div class="space-y-4">
+                        <div v-for="change in concreteAdvice.radical_changes" :key="change.change" 
+                             class="border border-orange-200 rounded-lg p-4 bg-orange-50">
+                            <h3 class="font-semibold text-lg mb-2">{{ change.change }}</h3>
+                            <p class="text-gray-700 mb-3">{{ change.description }}</p>
+                            <div class="grid md:grid-cols-2 gap-4 mb-2">
+                                <div>
+                                    <span class="text-sm font-medium text-green-600">Переваги:</span>
+                                    <ul class="list-disc list-inside text-sm text-gray-700">
+                                        <li v-for="pro in change.pros" :key="pro">{{ pro }}</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <span class="text-sm font-medium text-red-600">Недоліки:</span>
+                                    <ul class="list-disc list-inside text-sm text-gray-700">
+                                        <li v-for="con in change.cons" :key="con">{{ con }}</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <p class="text-sm text-orange-600 font-medium">⚠️ {{ change.when }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Таймлайн -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h2 class="text-2xl font-semibold text-gray-800 mb-4">📅 Таймлайн виконання</h2>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div v-for="(tasks, period) in concreteAdvice.timeline" :key="period" 
+                             class="border rounded-lg p-4">
+                            <h3 class="font-semibold text-lg mb-2">
+                                {{ period === '1_month' ? '1 місяць' : 
+                                   period === '3_months' ? '3 місяці' : 
+                                   period === '6_months' ? '6 місяців' : '12 місяців' }}
+                            </h3>
+                            <ul class="text-sm space-y-1">
+                                <li v-for="task in tasks" :key="task" class="flex items-start">
+                                    <span class="mr-2">•</span>
+                                    <span>{{ task }}</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-else class="text-center py-8">
+                <p class="text-gray-500 mb-4">Натисніть "Оновити поради" для отримання персоналізованих рекомендацій</p>
+            </div>
+        </div>
+
+        <!-- AI Консультант -->
+        <div v-if="activeTab === 'chat'" class="space-y-6">
+            <h1 class="text-3xl font-bold text-gray-800">🤖 AI Консультант</h1>
+
+            <!-- Чат інтерфейс -->
+            <div class="bg-white rounded-lg shadow">
+                <!-- Чат заголовок -->
+                <div class="bg-gradient-to-r from-blue-500 to-purple-500 text-white p-4 rounded-t-lg">
+                    <h2 class="text-xl font-semibold">Кар'єрний консультант</h2>
+                    <p class="text-sm opacity-90">Отримайте персональні поради по розвитку IT кар'єри</p>
+                </div>
+
+                <!-- Швидкі запитання -->
+                <div v-if="chatSuggestions.length > 0 && chatHistory.length === 0" class="p-4 border-b bg-gray-50">
+                    <h3 class="font-semibold mb-3">💡 Популярні запитання:</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <button v-for="suggestion in chatSuggestions" :key="suggestion"
+                                @click="sendSuggestedMessage(suggestion)"
+                                class="text-left p-3 bg-white border rounded-lg hover:bg-blue-50 hover:border-blue-300 transition-colors text-sm">
+                            {{ suggestion }}
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Історія чату -->
+                <div class="h-96 overflow-y-auto p-4 space-y-4" ref="chatContainer">
+                    <div v-if="chatHistory.length === 0 && !chatLoading" class="text-center text-gray-500 py-8">
+                        <div class="text-4xl mb-2">🤖</div>
+                        <p>Привіт! Я ваш AI консультант з кар'єри.</p>
+                        <p class="text-sm">Задайте будь-яке питання про розвиток в IT!</p>
+                    </div>
+
+                    <div v-for="message in chatHistory" :key="message.id" class="flex"
+                         :class="message.type === 'user' ? 'justify-end' : 'justify-start'">
+                        <div class="max-w-xs lg:max-w-md px-4 py-2 rounded-lg"
+                             :class="message.type === 'user' ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-800'">
+                            <p class="whitespace-pre-wrap">{{ message.text }}</p>
+                            <div class="text-xs opacity-70 mt-1">{{ formatTime(message.timestamp) }}</div>
+                        </div>
+                    </div>
+
+                    <div v-if="chatLoading" class="flex justify-start">
+                        <div class="bg-gray-100 text-gray-800 max-w-xs lg:max-w-md px-4 py-2 rounded-lg">
+                            <div class="flex items-center space-x-2">
+                                <div class="loading-spinner w-4 h-4"></div>
+                                <span>Консультант думає...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Поле введення -->
+                <div class="p-4 border-t bg-gray-50 rounded-b-lg">
+                    <form @submit.prevent="sendChatMessage" class="flex space-x-2">
+                        <input v-model="chatInput" type="text" placeholder="Напишіть своє питання..."
+                               :disabled="chatLoading" 
+                               class="flex-1 px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500 disabled:bg-gray-100">
+                        <button type="submit" :disabled="!chatInput.trim() || chatLoading"
+                                class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span v-if="!chatLoading">📤</span>
+                            <span v-else class="loading-spinner w-4 h-4"></span>
+                        </button>
+                    </form>
+                    <div class="text-xs text-gray-500 mt-2">
+                        💡 Поради стосуються тільки IT кар'єри та професійного розвитку
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <!-- Модальні вікна -->
+        <div v-if="showModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" @click="closeModal">
+            <div class="bg-white rounded-lg p-6 max-w-md w-full mx-4" @click.stop>
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-semibold">{{ modalTitle }}</h3>
+                    <button @click="closeModal" class="text-gray-500 hover:text-gray-700">✕</button>
+                </div>
+                <div class="mb-4">
+                    <p>{{ modalMessage }}</p>
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button @click="closeModal" class="px-4 py-2 bg-gray-300 text-gray-700 rounded hover:bg-gray-400">
+                        Закрити
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    // Аутентифікація
+                    user: null,
+                    isLoggedIn: false,
+                    authMode: 'login',
+                    loading: false,
+
+                    // Форми входу та реєстрації
+                    loginForm: {
+                        email: '',
+                        password: ''
+                    },
+                    registerForm: {
+                        email: '',
+                        password: '',
+                        first_name: '',
+                        last_name: ''
+                    },
+
+                    // Навігація
+                    activeTab: 'dashboard',
+
+                    // Дашборд
+                    dashboardData: {
+                        career_progress: 0,
+                        top_skills: [],
+                        next_steps: [],
+                        market_trends: null,
+                        recommended_jobs: [],
+                        recommended_courses: []
+                    },
+
+                    // Кар'єрний шлях
+                    selectedNode: null,
+                    transitionPlan: {},
+                    careerPathSaved: false,
+                    careerNodes: [],
+                    careerLinks: [],
+                    filteredCareerNodes: [],
+                    requiredSkills: [],
+                    careerTransitionSteps: [],
+                    allPositions: [],
+
+                    // Налаштування кар'єрного шляху
+                    careerPathSettings: {
+                        startPosition: '',
+                        targetPosition: ''
+                    },
+                    careerPathGenerated: false,
+                    
+                    // Навички
+                    currentSkills: [],
+                    newSkill: {
+                        name: '',
+                        level: 70,
+                        category: ''
+                    },
+                    selectedTargetPosition: '',
+                    gapAnalysis: null,
+                    trendingSkills: [
+                        { id: 1, name: 'TypeScript', category: 'Programming', growth: 38 },
+                        { id: 2, name: 'Kubernetes', category: 'DevOps', growth: 45 },
+                        { id: 3, name: 'PyTorch', category: 'AI/ML', growth: 52 },
+                        { id: 4, name: 'Next.js', category: 'Frontend', growth: 41 }
+                    ],
+                    recommendedCourses: [
+                        { id: 1, title: 'Advanced Python', duration: '8 тижнів' },
+                        { id: 2, title: 'React Development', duration: '6 тижнів' }
+                    ],
+
+                    // Прогноз зарплати
+                    salaryForm: {
+                        current_position: '',
+                        target_position: ''
+                    },
+                    salaryPrediction: null,
+                    salaryLoading: false,
+
+                    // Симулятор
+                    simulatorSkills: ['Python', 'JavaScript', 'React', 'Docker', 'AWS', 'TypeScript'],
+                    simulationParams: {
+                        skills: [],
+                        location: 'kyiv',
+                        industry: '',
+                        programming_skills: [],
+                        framework_skills: [],
+                        cloud_skills: [],
+                        ai_skills: []
+                    },
+                    simulationResults: null,
+                    simulationLoading: false,
+
+                    // Профіль
+                    profileForm: {
+                        first_name: '',
+                        last_name: '',
+                        email: '',
+                        current_position: '',
+                        target_position: '',
+                        experience_level: 'junior',
+                        location: 'kyiv',
+                        industry: '',
+                        expected_salary: '',
+                        skills: [],
+                        career_goals: []
+                    },
+                    profileLoading: false,
+                    profileNewSkill: {
+                        name: '',
+                        level: ''
+                    },
+                    editingSkillIndex: -1,
+                    editingSkill: {
+                        name: '',
+                        level: ''
+                    },
+
+                    // Конкретні поради
+                    concreteAdvice: null,
+                    adviceLoading: false,
+
+                    // Модальні вікна
+                    showModal: false,
+                    modalTitle: '',
+                    modalMessage: '',
+
+                    // AI Чат консультант
+                    chatHistory: [],
+                    chatInput: '',
+                    chatLoading: false,
+                    chatSuggestions: [],
+                    
+                    // Автосохранение профиля
+                    profileUpdateTimeout: null
+                }
+            },
+
+            async mounted() {
+                console.log('🚀 Додаток запущено');
+                console.log('🔄 Перевірка існуючої сесії...');
+                await this.checkAuth();
+                
+                // Додаємо недостающі позиції в фоні (не блокує вхід)
+                setTimeout(() => {
+                    this.apiCall('/admin/add-missing-positions', {
+                        method: 'POST'
+                    }).catch(error => {
+                        console.log('Позиції вже додані або помилка додавання:', error);
+                    });
+                }, 1000);
+            },
+
+            watch: {
+                activeTab(newTab) {
+                    // Перезавантажуємо дані профілю при переході на вкладку профілю
+                    if (newTab === 'profile' && this.user) {
+                        this.loadProfile();
+                    }
+                    
+                    // Автоматично генеруємо прогноз зарплати при переході на вкладку  
+                    if (newTab === 'salary' && this.user && this.user.current_position && this.user.target_position) {
+                        this.generateSalaryPrediction();
+                    }
+                    // Завантажуємо поради при переході на вкладку порад
+                    if (newTab === 'advice' && this.user && !this.concreteAdvice) {
+                        this.loadConcreteAdvice();
+                    }
+                    // Завантажуємо кар'єрний шлях
+                    if (newTab === 'career-path') {
+                        this.$nextTick(async () => {
+                            await this.initializeCareerPath();
+                            // Принудительно обновляем визуализацию карьерного пути
+                            if (this.user && this.user.current_position && this.user.target_position) {
+                                await this.updateCareerVisualization();
+                            }
+                        });
+                    }
+                    // Завантажуємо чат
+                    if (newTab === 'chat') {
+                        this.$nextTick(() => {
+                            this.loadChatSuggestions();
+                        });
+                    }
+                }
+            },
+
+            methods: {
+                // API запити
+                async apiCall(endpoint, options = {}) {
+                    const headers = {
+                        'Content-Type': 'application/json'
+                    };
+
+                    const response = await fetch(`/api${endpoint}`, {
+                        headers,
+                        credentials: 'same-origin', // Включаємо cookies для сесій
+                        ...options
+                    });
+
+                    if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.error || 'Помилка API');
+                    }
+
+                    return await response.json();
+                },
+
+                // Прогноз зарплати
+                async generateSalaryPrediction() {
+                    if (!this.user.current_position || !this.user.target_position) {
+                        this.showError('Помилка', 'Встановіть поточну та цільову позицію в профілі');
+                        return;
+                    }
+
+                    this.salaryLoading = true;
+                    this.salaryPrediction = null;
+
+                    try {
+                        const response = await this.apiCall('/salary/prediction', {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                current_position: this.user.current_position,
+                                target_position: this.user.target_position,
+                                location: this.user.location,
+                                industry: this.user.industry,
+                                experience_level: this.user.experience_level,
+                                expected_salary: this.user.expected_salary
+                            })
+                        });
+
+                        this.salaryPrediction = response;
+
+                        // Створюємо графік після отримання даних
+                        this.$nextTick(() => {
+                            this.createSalaryChart();
+                        });
+
+                    } catch (error) {
+                        this.showError('Помилка прогнозування', error.message);
+                    } finally {
+                        this.salaryLoading = false;
+                    }
+                },
+
+                createSalaryChart() {
+                    const ctx = document.getElementById('salaryChart');
+                    if (!ctx || !this.salaryPrediction) return;
+
+                    // Знищуємо попередній графік якщо існує
+                    if (this.salaryChart) {
+                        this.salaryChart.destroy();
+                    }
+
+                    const chartData = this.salaryPrediction.chart_data;
+
+                    this.salaryChart = new Chart(ctx, {
+                        type: 'line',
+                        data: chartData,
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                title: {
+                                    display: true,
+                                    text: `Прогноз зарплати: ${this.salaryPrediction.current_position} → ${this.salaryPrediction.target_position}`
+                                },
+                                legend: {
+                                    display: true
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: false,
+                                    title: {
+                                        display: true,
+                                        text: 'Зарплата (тис. грн)'
+                                    },
+                                    grid: {
+                                        color: 'rgba(0, 0, 0, 0.1)'
+                                    }
+                                },
+                                x: {
+                                    title: {
+                                        display: true,
+                                        text: 'Роки'
+                                    },
+                                    grid: {
+                                        color: 'rgba(0, 0, 0, 0.1)'
+                                    }
+                                }
+                            },
+                            interaction: {
+                                intersect: false,
+                                mode: 'index'
+                            }
+                        }
+                    });
+                },
+
+                // Аутентифікація
+                async login() {
+                    console.log('🔐 Спроба входу з email:', this.loginForm.email);
+                    this.loading = true;
+                    try {
+                        const response = await this.apiCall('/auth/login', {
+                            method: 'POST',
+                            body: JSON.stringify(this.loginForm)
+                        });
+
+                        console.log('✅ Логін успішний');
+                        this.isLoggedIn = true;
+                        this.user = response.user;
+                        
+                        // Показуємо інтерфейс одразу
+                        this.loading = false;
+                        console.log('⚡ Інтерфейс показано, завантаження даних...');
+                        
+                        // Завантажуємо дані в фоні
+                        this.loadInitialData().then(() => {
+                            console.log('✅ Вхід завершено успішно');
+                        }).catch(error => {
+                            console.error('⚠️ Помилка завантаження даних:', error);
+                        });
+                    } catch (error) {
+                        console.error('❌ Помилка входу:', error.message);
+                        this.showError('Помилка входу', error.message);
+                        this.loading = false;
+                    }
+                },
+
+                // Швидкий вхід для тестових користувачів
+                quickLogin(email, password) {
+                    console.log('🚀 Швидкий вхід для:', email);
+                    this.loginForm.email = email;
+                    this.loginForm.password = password;
+                    this.login();
+                },
+
+                async register() {
+                    this.loading = true;
+                    try {
+                        const response = await this.apiCall('/auth/register', {
+                            method: 'POST',
+                            body: JSON.stringify(this.registerForm)
+                        });
+
+                        this.isLoggedIn = true;
+                        this.user = response.user;
+
+                        await this.loadInitialData();
+                    } catch (error) {
+                        this.showError('Помилка реєстрації', error.message);
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                async checkAuth() {
+                    console.log('🔍 Перевірка аутентифікації');
+                    try {
+                        const response = await this.apiCall('/auth/me');
+                        console.log('✅ Аутентифікація успішна, користувач:', response.email);
+                        this.user = response;
+                        this.isLoggedIn = true;
+                        
+                        // Показуємо інтерфейс одразу, дані завантажуємо в фоні
+                        console.log('⚡ Інтерфейс відновлено, завантаження даних...');
+                        this.loadInitialData().catch(error => {
+                            console.error('⚠️ Помилка завантаження даних при відновленні:', error);
+                        });
+                    } catch (error) {
+                        console.warn('⚠️ Помилка перевірки аутентифікації:', error.message);
+                        this.logout();
+                    }
+                },
+
+                async logout() {
+                    try {
+                        await this.apiCall('/auth/logout', { method: 'POST' });
+                        console.log('✅ Успішний вихід з системи');
+                    } catch (error) {
+                        console.warn('⚠️ Помилка виходу:', error.message);
+                    } finally {
+                        this.user = null;
+                        this.isLoggedIn = false;
+                        this.activeTab = 'dashboard';
+                    }
+                },
+
+                // Завантаження даних
+                async loadInitialData() {
+                    console.log('⚡ Швидке завантаження критичних даних...');
+                    // Загружаємо тільки критичні дані для швидкого входу
+                    try {
+                        await this.loadProfile(); // Тільки профіль
+                        console.log('✅ Критичні дані завантажені');
+                        
+                        // Решта завантажується в фоні
+                        setTimeout(() => {
+                            Promise.all([
+                                this.loadDashboard(),
+                                this.loadSkills()
+                            ]).then(() => {
+                                console.log('✅ Фонові дані завантажені');
+                            }).catch(error => {
+                                console.error('⚠️ Помилка фонового завантаження:', error);
+                            });
+                        }, 100);
+                    } catch (error) {
+                        console.error('❌ Помилка завантаження критичних даних:', error);
+                        throw error;
+                    }
+                },
+
+                async loadDashboard() {
+                    try {
+                        const response = await this.apiCall('/dashboard/overview');
+                        this.dashboardData = response;
+
+                        // Створюємо графік трендів
+                        this.$nextTick(() => {
+                            this.createTrendsChart();
+                        });
+                    } catch (error) {
+                        console.error('Помилка завантаження дашборду:', error);
+                    }
+                },
+
+                async loadSkills() {
+                    try {
+                        const response = await this.apiCall('/skills/analysis');
+                        this.currentSkills = response.current_skills || [];
+                    } catch (error) {
+                        console.error('Помилка завантаження навичок:', error);
+                    }
+                },
+
+                async loadProfile() {
+                    console.log('📋 Швидке завантаження профілю...');
+                    try {
+                        // Спочатку завантажуємо профіль (швидко)
+                        const response = await this.apiCall('/user/profile');
+                        console.log('⚡ Профіль завантажено швидко');
+                        
+                        // Позиції завантажуємо відкладено (в фоні)
+                        if (!this.allPositions.length) {
+                            setTimeout(() => {
+                                this.loadAllPositions().catch(error => {
+                                    console.error('⚠️ Помилка завантаження позицій:', error);
+                                });
+                            }, 50);
+                        }
+                        console.log('📥 Отримано дані профілю:', response);
+                        console.log('🎯 Поточна позиція з сервера:', response.current_position);
+                        console.log('🚀 Цільова позиція з сервера:', response.target_position);
+                        
+                        // ВАЖЛИВО: Оновлюємо ОБИДВА об'єкти - user та profileForm
+                        this.user = response;
+                        
+                        // Робимо глибоку копію даних для форми
+                        this.profileForm = {
+                            first_name: response.first_name || '',
+                            last_name: response.last_name || '',
+                            email: response.email || '',
+                            current_position: response.current_position || '',
+                            target_position: response.target_position || '',
+                            experience_level: response.experience_level || 'junior',
+                            location: response.location || 'kyiv',
+                            industry: response.industry || '',
+                            expected_salary: response.expected_salary || '',
+                            skills: response.skills ? [...response.skills] : [],
+                            career_goals: response.career_goals ? [...response.career_goals] : []
+                        };
+                        
+                        console.log('✅ Синхронізовано user та profileForm');
+                        console.log('🎯 user.target_position:', this.user.target_position);
+                        console.log('🎯 profileForm.target_position:', this.profileForm.target_position);
+                    } catch (error) {
+                        console.error('Помилка завантаження профілю:', error);
+                    }
+                },
+
+                // Кар'єрний шлях
+                async loadCareerPath() {
+                    try {
+                        const response = await this.apiCall('/career/path-visualization');
+                        console.log('Career path response:', response);
+                        
+                        // Зберігаємо дані для простої візуалізації
+                        this.careerNodes = response.nodes || [];
+                        this.careerLinks = response.links || [];
+                        
+                        console.log('Career nodes:', this.careerNodes.length, 'Links:', this.careerLinks.length);
+                        console.log('User positions:', this.user.current_position, '->', this.user.target_position);
+                        
+                        // Автоматично будуємо граф на основі позицій користувача
+                        if (this.user.current_position && this.user.target_position && this.careerNodes.length > 0) {
+                            // Знаходимо вузли для поточної та цільової позиції
+                            const currentNode = this.careerNodes.find(n => 
+                                n.title.toLowerCase().includes(this.user.current_position.toLowerCase()) ||
+                                this.user.current_position.toLowerCase().includes(n.title.toLowerCase())
+                            );
+                            
+                            const targetNode = this.careerNodes.find(n => 
+                                n.title.toLowerCase().includes(this.user.target_position.toLowerCase()) ||
+                                this.user.target_position.toLowerCase().includes(n.title.toLowerCase())
+                            );
+                            
+                            if (currentNode && targetNode) {
+                                // Будуємо шлях між позиціями
+                                this.buildCareerPath(currentNode, targetNode);
+                            } else {
+                                // Якщо не знайшли точні відповідності, показуємо всі вузли
+                                this.filteredCareerNodes = this.careerNodes.slice(0, 5).map((node, index) => ({
+                                    ...node,
+                                    isStart: index === 0,
+                                    isTarget: index === 4,
+                                    current: false
+                                }));
+                            }
+                        } else if (this.careerNodes.length > 0) {
+                            // Показуємо перші 5 позицій як приклад шляху
+                            this.filteredCareerNodes = this.careerNodes.slice(0, 5).map((node, index) => ({
+                                ...node,
+                                isStart: index === 0,
+                                isTarget: index === 4,
+                                current: false
+                            }));
+                        }
+                        
+                    } catch (error) {
+                        console.error('Помилка завантаження кар\'єрного шляху:', error);
+                        this.careerNodes = [];
+                        this.careerLinks = [];
+                        this.filteredCareerNodes = [];
+                    }
+                },
+
+                buildCareerPath(currentNode, targetNode) {
+                    // Будуємо простий шлях між двома позиціями
+                    const pathNodes = [];
+                    
+                    // Додаємо поточну позицію
+                    pathNodes.push({
+                        ...currentNode,
+                        isStart: true,
+                        isTarget: false,
+                        current: true
+                    });
+                    
+                    // Знаходимо проміжні позиції на основі рівня досвіду
+                    const currentExp = currentNode.experienceYears || 0;
+                    const targetExp = targetNode.experienceYears || 5;
+                    
+                    // Додаємо проміжні вузли якщо різниця в досвіді велика
+                    if (targetExp - currentExp > 2) {
+                        const middleNodes = this.careerNodes.filter(n => 
+                            n.experienceYears > currentExp && 
+                            n.experienceYears < targetExp &&
+                            n.id !== currentNode.id &&
+                            n.id !== targetNode.id
+                        ).slice(0, 2);
+                        
+                        middleNodes.forEach(node => {
+                            pathNodes.push({
+                                ...node,
+                                isStart: false,
+                                isTarget: false,
+                                current: false
+                            });
+                        });
+                    }
+                    
+                    // Додаємо цільову позицію
+                    pathNodes.push({
+                        ...targetNode,
+                        isStart: false,
+                        isTarget: true,
+                        current: false
+                    });
+                    
+                    this.filteredCareerNodes = pathNodes;
+                },
+
+                getNodeIcon(node) {
+                    const icons = {
+                        'intern': '🌱',
+                        'junior-dev': '👶',
+                        'middle-dev': '💼',
+                        'senior-dev': '🎯',
+                        'tech-lead': '🚀',
+                        'ml-engineer': '🤖',
+                        'architect': '🏗️',
+                        'cto': '👑',
+                        'freelance': '🏠',
+                        'consultant': '💡'
+                    };
+                    return icons[node.id] || '📍';
+                },
+
+                getPositionTitle(positionId) {
+                    const node = this.careerNodes.find(n => n.id === positionId);
+                    return node ? node.title : positionId;
+                },
+
+                getRequiredSkillsForTarget() {
+                    if (!this.user.target_position) return [];
+                    
+                    // Простой статический список навыков по позициям
+                    const skillsByPosition = {
+                        'Junior Developer': ['JavaScript', 'HTML/CSS', 'Git', 'REST API', 'Debugging'],
+                        'Middle Developer': ['React/Vue', 'Node.js', 'Database Design', 'Testing', 'Code Review'],
+                        'Senior Developer': ['System Architecture', 'Performance Optimization', 'Mentoring', 'CI/CD', 'Security'],
+                        'Tech Lead': ['Team Leadership', 'Project Management', 'Technical Documentation', 'Code Standards', 'Communication'],
+                        'Solutions Architect': ['System Design', 'Cloud Platforms', 'Microservices', 'Scalability', 'Business Analysis'],
+                        'Junior Frontend Developer': ['HTML/CSS', 'JavaScript ES6+', 'React/Vue', 'Responsive Design', 'Browser DevTools'],
+                        'Junior Backend Developer': ['Python/Node.js', 'Database Basics', 'API Development', 'Linux Basics', 'Version Control'],
+                        'Middle Frontend Developer': ['State Management', 'Build Tools', 'Testing (Jest)', 'Performance', 'TypeScript'],
+                        'Middle Backend Developer': ['Database Optimization', 'Caching', 'Authentication', 'Monitoring', 'Docker'],
+                        'Senior Frontend Developer': ['Architecture Patterns', 'SEO', 'Accessibility', 'Code Splitting', 'Team Leadership'],
+                        'Senior Backend Developer': ['Microservices', 'Load Balancing', 'Security', 'Code Review', 'Mentoring']
+                    };
+                    
+                    return skillsByPosition[this.user.target_position] || ['Programming', 'Problem Solving', 'Communication', 'Learning'];
+                },
+
+                getTransitionDuration() {
+                    if (!this.user.current_position || !this.user.target_position) return 12;
+                    
+                    const difficultyMap = {
+                        'Trainee->Junior Developer': 12,
+                        'Junior Developer->Middle Developer': 18,
+                        'Middle Developer->Senior Developer': 24,
+                        'Senior Developer->Tech Lead': 12,
+                        'Junior Frontend Developer->Senior Frontend Developer': 24,
+                        'Junior Backend Developer->Senior Backend Developer': 24
+                    };
+                    
+                    const transitionKey = `${this.user.current_position}->${this.user.target_position}`;
+                    return difficultyMap[transitionKey] || 18;
+                },
+
+                getTransitionProbability() {
+                    if (!this.user.current_position || !this.user.target_position) return 75;
+                    
+                    const probabilityMap = {
+                        'Trainee->Junior Developer': 85,
+                        'Junior Developer->Middle Developer': 75,
+                        'Middle Developer->Senior Developer': 65,
+                        'Senior Developer->Tech Lead': 50,
+                        'Junior Frontend Developer->Senior Frontend Developer': 70,
+                        'Junior Backend Developer->Senior Backend Developer': 70
+                    };
+                    
+                    const transitionKey = `${this.user.current_position}->${this.user.target_position}`;
+                    return probabilityMap[transitionKey] || 60;
+                },
+
+                getTransitionDifficulty() {
+                    if (!this.user.current_position || !this.user.target_position) return 5;
+                    
+                    const difficultyMap = {
+                        'Trainee->Junior Developer': 4,
+                        'Junior Developer->Middle Developer': 6,
+                        'Middle Developer->Senior Developer': 8,
+                        'Senior Developer->Tech Lead': 7,
+                        'Junior Frontend Developer->Senior Frontend Developer': 7,
+                        'Junior Backend Developer->Senior Backend Developer': 7
+                    };
+                    
+                    const transitionKey = `${this.user.current_position}->${this.user.target_position}`;
+                    return difficultyMap[transitionKey] || 6;
+                },
+
+                async updateCareerVisualization() {
+                    // Працюємо напряму з профілем користувача
+                    if (!this.user || !this.user.current_position || !this.user.target_position) {
+                        this.filteredCareerNodes = [];
+                        this.careerPathGenerated = false;
+                        return;
+                    }
+
+                    console.log('Updating career visualization for:', this.user.current_position, '->', this.user.target_position);
+
+                    // Спочатку спробуємо ML-based оптимальний шлях для складних переходів
+                    const isComplexTransition = this.isComplexCareerTransition(this.user.current_position, this.user.target_position);
+                    
+                    if (isComplexTransition) {
+                        console.log('Complex transition detected, trying ML optimal path...');
+                        const mlPath = await this.generateOptimalCareerPath();
+                        
+                        if (mlPath && mlPath.intermediate_positions && mlPath.intermediate_positions.length > 0) {
+                            console.log('Using ML-based career path with intermediate positions:', mlPath);
+                            
+                            const pathNodes = [];
+                            
+                            // Додаємо всі позиції з ML шляху
+                            mlPath.path.forEach((positionTitle, index) => {
+                                const isStart = index === 0;
+                                const isTarget = index === mlPath.path.length - 1;
+                                const isIntermediate = !isStart && !isTarget;
+                                
+                                pathNodes.push({
+                                    id: positionTitle.toLowerCase().replace(/\s+/g, '_'),
+                                    title: positionTitle,
+                                    isStart: isStart,
+                                    isTarget: isTarget,
+                                    isIntermediate: isIntermediate,
+                                    current: isStart,
+                                    ml_recommended: true,
+                                    step_duration: Math.round(mlPath.total_duration / (mlPath.path.length - 1)) + ' міс',
+                                    transition_probability: mlPath.overall_probability + '%'
+                                });
+                            });
+                            
+                            this.filteredCareerNodes = pathNodes;
+                            this.careerPathGenerated = true;
+                            
+                            // Загружаємо дані про навички та кроки переходу
+                            this.loadCareerTransitionData();
+                            return;
+                        }
+                    }
+                    
+                    // Fallback до простого шляху current -> target
+                    console.log('Using simple direct career path');
+                    
+                    const pathNodes = [
+                        {
+                            id: this.user.current_position.toLowerCase().replace(/\s+/g, '_'),
+                            title: this.user.current_position,
+                            isStart: true,
+                            current: true,
+                            ml_recommended: false
+                        },
+                        {
+                            id: this.user.target_position.toLowerCase().replace(/\s+/g, '_'),
+                            title: this.user.target_position,
+                            isTarget: true,
+                            ml_recommended: false,
+                            step_duration: this.getTransitionDuration() + ' міс',
+                            transition_probability: this.getTransitionProbability() + '%'
+                        }
+                    ];
+                    
+                    this.filteredCareerNodes = pathNodes;
+                    this.careerPathGenerated = true;
+                    
+                    // Загружаємо дані про навички та кроки переходу  
+                    this.loadCareerTransitionData();
+                },
+
+                // Визначає чи є перехід складним (потребує ML)
+                isComplexCareerTransition(currentPos, targetPos) {
+                    const complexTransitions = {
+                        'trainee': ['team lead', 'tech lead', 'senior developer', 'middle developer', 'solutions architect', 'principal engineer', 'cto'],
+                        'junior developer': ['team lead', 'tech lead', 'senior developer', 'solutions architect', 'principal engineer', 'cto'],
+                        'junior': ['lead', 'senior', 'architect', 'principal', 'cto'],
+                        'middle developer': ['solutions architect', 'principal engineer', 'cto'],
+                        'middle': ['architect', 'principal', 'cto']
+                    };
+                    
+                    const current = currentPos.toLowerCase();
+                    const target = targetPos.toLowerCase();
+                    
+                    console.log('🔍 Checking transition complexity:', current, '->', target);
+                    
+                    for (const [key, targets] of Object.entries(complexTransitions)) {
+                        if (current.includes(key) && targets.some(t => target.includes(t))) {
+                            console.log('✅ Complex transition detected!');
+                            return true;
+                        }
+                    }
+                    
+                    console.log('ℹ️ Simple direct transition');
+                    return false;
+                },
+
+                async loadAllPositions() {
+                    try {
+                        const response = await this.apiCall('/career/positions');
+                        this.allPositions = response.positions.map(pos => ({
+                            ...pos,
+                            level: this.calculatePositionLevel(pos.experience_years, pos.salary_min)
+                        })) || [];
+                    } catch (error) {
+                        console.error('Помилка завантаження позицій:', error);
+                        // Fallback позиції якщо БД не доступна
+                        this.allPositions = [
+                            { id: 'junior-dev', title: 'Junior Developer', salaryMin: 15, salaryMax: 30, experienceYears: 0, level: 1 },
+                            { id: 'middle-dev', title: 'Middle Developer', salaryMin: 35, salaryMax: 55, experienceYears: 2, level: 2 },
+                            { id: 'senior-dev', title: 'Senior Developer', salaryMin: 60, salaryMax: 90, experienceYears: 4, level: 3 },
+                            { id: 'tech-lead', title: 'Tech Lead', salaryMin: 80, salaryMax: 120, experienceYears: 6, level: 4 }
+                        ];
+                    }
+                },
+
+                calculatePositionLevel(experienceYears, salaryMin) {
+                    // Обчислюємо рівень на основі досвіду та зарплати
+                    let level = 0;
+                    
+                    if (experienceYears >= 10 || salaryMin >= 120) level = 6; // CTO/Architect
+                    else if (experienceYears >= 8 || salaryMin >= 100) level = 5; // Senior Architect
+                    else if (experienceYears >= 6 || salaryMin >= 80) level = 4; // Tech Lead
+                    else if (experienceYears >= 4 || salaryMin >= 60) level = 3; // Senior
+                    else if (experienceYears >= 2 || salaryMin >= 35) level = 2; // Middle
+                    else if (experienceYears >= 1 || salaryMin >= 15) level = 1; // Junior
+                    
+                    return level;
+                },
+
+                async initializeCareerPath() {
+                    // Спочатку загружаємо позиції з БД
+                    await this.loadAllPositions();
+                    
+                    // Ініціалізація кар'єрного шляху при завантаженні вкладки
+                    if (this.user && this.user.current_position) {
+                        // Знаходимо поточну позицію користувача в списку
+                        const currentPos = this.allPositions.find(p => 
+                            p.title.toLowerCase() === this.user.current_position.toLowerCase() ||
+                            p.id === this.user.current_position
+                        );
+                        
+                        if (currentPos) {
+                            this.careerPathSettings.startPosition = currentPos.id;
+                        }
+                        
+                        // Якщо є цільова позиція в профілі
+                        if (this.user.target_position) {
+                            const targetPos = this.allPositions.find(p => 
+                                p.title.toLowerCase() === this.user.target_position.toLowerCase() ||
+                                p.id === this.user.target_position
+                            );
+                            
+                            if (targetPos) {
+                                this.careerPathSettings.targetPosition = targetPos.id;
+                            }
+                        }
+                        
+                        // Оновлюємо візуалізацію
+                        this.$nextTick(() => {
+                            this.updateCareerVisualization();
+                        });
+                    }
+                },
+
+                // Вспомогательные методы для кар'єрного шляху
+                getPositionTitle(positionId) {
+                    const position = this.allPositions.find(p => p.id === positionId);
+                    return position ? position.title : positionId;
+                },
+
+                getTransitionType() {
+                    if (!this.user || !this.user.current_position || !this.user.target_position) return '';
+                    
+                    const startPos = this.allPositions.find(p => p.title === this.user.current_position);
+                    const targetPos = this.allPositions.find(p => p.title === this.user.target_position);
+                    
+                    if (!startPos || !targetPos) return 'Невідомий перехід';
+                    
+                    if (targetPos.level > startPos.level) return 'Кар\'єрне зростання ⬆️';
+                    if (targetPos.level < startPos.level) return 'Кар\'єрний даунгрейд ⬇️';
+                    if (startPos.id !== targetPos.id) return 'Латеральний перехід ↔️';
+                    return 'Поточна позиція';
+                },
+
+                getTransitionTypeForPosition(targetPositionId) {
+                    if (!this.careerPathSettings.startPosition || !targetPositionId) return '';
+                    
+                    const startPos = this.allPositions.find(p => p.id === this.careerPathSettings.startPosition);
+                    const targetPos = this.allPositions.find(p => p.id === targetPositionId);
+                    
+                    if (!startPos || !targetPos) return '';
+                    
+                    if (targetPos.level > startPos.level) return '⬆️';
+                    if (targetPos.level < startPos.level) return 'downgrade ⬇️';
+                    if (startPos.id !== targetPos.id) return 'lateral ↔️';
+                    return 'current';
+                },
+
+                getEstimatedDuration() {
+                    if (!this.user || !this.user.current_position || !this.user.target_position) return '3-6 місяців';
+                    
+                    const startPos = this.allPositions.find(p => p.title === this.user.current_position);
+                    const targetPos = this.allPositions.find(p => p.title === this.user.target_position);
+                    
+                    if (!startPos || !targetPos) return '3-6 місяців';
+                    
+                    const levelDiff = Math.abs(targetPos.level - startPos.level);
+                    if (levelDiff === 0) return '2-4 місяці'; // Латеральний
+                    if (levelDiff === 1) return '6-12 місяців'; // Один рівень
+                    if (levelDiff === 2) return '12-18 місяців'; // Два рівні
+                    return '18-24 місяці'; // Більше двох рівнів
+                },
+
+                async loadCareerTransitionData() {
+                    if (!this.user || !this.user.current_position || !this.user.target_position) {
+                        this.requiredSkills = [];
+                        this.careerTransitionSteps = [];
+                        return;
+                    }
+
+                    try {
+                        // Знаходимо ID позицій по їх назвам
+                        const startPos = this.allPositions.find(p => p.title === this.user.current_position);
+                        const targetPos = this.allPositions.find(p => p.title === this.user.target_position);
+                        
+                        if (!startPos || !targetPos) {
+                            this.requiredSkills = [];
+                            this.careerTransitionSteps = [];
+                            return;
+                        }
+
+                        // Загружаємо необхідні навички для цільової позиції
+                        const skillsResponse = await this.apiCall(`/career/position-skills/${targetPos.id}`);
+                        this.requiredSkills = skillsResponse.skills || [];
+
+                        // Загружаємо кроки переходу з БД
+                        const stepsResponse = await this.apiCall(`/career/transition-steps/${startPos.id}/${targetPos.id}`);
+                        this.careerTransitionSteps = stepsResponse.steps || [];
+                        
+                    } catch (error) {
+                        console.error('Помилка завантаження даних переходу:', error);
+                        this.requiredSkills = [];
+                        this.careerTransitionSteps = [];
+                    }
+                },
+
+                // ML-based optimal career path
+                async generateOptimalCareerPath() {
+                    if (!this.user || !this.user.current_position || !this.user.target_position) {
+                        console.warn('Current and target positions are required for ML career path');
+                        return null;
+                    }
+
+                    try {
+                        const response = await this.apiCall('/career/optimal-path', {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                current_position: this.user.current_position,
+                                target_position: this.user.target_position,
+                                user_skills: this.user.skills || [],
+                                experience_level: this.user.experience_level || 'junior',
+                                location: this.user.location || 'kyiv'
+                            })
+                        });
+
+                        console.log('🤖 ML Optimal path response:', response);
+                        
+                        if (response && response.path && response.path.length > 0) {
+                            return response;
+                        } else {
+                            console.log('⚠️ ML endpoint returned empty, using fallback logic');
+                            return this.generateFallbackPath();
+                        }
+                        
+                    } catch (error) {
+                        console.error('❌ Error generating optimal career path:', error);
+                        console.log('🔄 Using fallback path generation');
+                        return this.generateFallbackPath();
+                    }
+                },
+
+                // Fallback для генерации промежуточных позиций
+                generateFallbackPath() {
+                    const current = this.user.current_position.toLowerCase();
+                    const target = this.user.target_position.toLowerCase();
+                    
+                    // Определяем промежуточные позиции на основе логики карьерного роста
+                    const careerLevels = {
+                        'trainee': 0,
+                        'intern': 0,
+                        'junior developer': 1,
+                        'junior frontend developer': 1,
+                        'junior backend developer': 1,
+                        'middle developer': 2,
+                        'middle frontend developer': 2,
+                        'middle backend developer': 2,
+                        'senior developer': 3,
+                        'senior frontend developer': 3,
+                        'senior backend developer': 3,
+                        'team lead': 4,
+                        'tech lead': 4,
+                        'solutions architect': 5,
+                        'principal engineer': 6,
+                        'cto': 7
+                    };
+                    
+                    const currentLevel = careerLevels[current] || 0;
+                    const targetLevel = careerLevels[target] || 0;
+                    
+                    if (targetLevel <= currentLevel) {
+                        return null; // Не генерируем путь для downgrade
+                    }
+                    
+                    const path = [this.user.current_position];
+                    const intermediatePositions = [];
+                    
+                    // Генерируем промежуточные позиции
+                    for (let level = currentLevel + 1; level < targetLevel; level++) {
+                        const levelPositions = Object.keys(careerLevels).filter(pos => careerLevels[pos] === level);
+                        if (levelPositions.length > 0) {
+                            // Выбираем наиболее подходящую позицию для этого уровня
+                            let bestPosition = levelPositions[0];
+                            if (target.includes('frontend') && levelPositions.some(p => p.includes('frontend'))) {
+                                bestPosition = levelPositions.find(p => p.includes('frontend'));
+                            } else if (target.includes('backend') && levelPositions.some(p => p.includes('backend'))) {
+                                bestPosition = levelPositions.find(p => p.includes('backend'));
+                            } else if (levelPositions.some(p => p.includes('developer'))) {
+                                bestPosition = levelPositions.find(p => p.includes('developer'));
+                            }
+                            
+                            const formattedPosition = this.formatPositionName(bestPosition);
+                            path.push(formattedPosition);
+                            intermediatePositions.push(formattedPosition);
+                        }
+                    }
+                    
+                    path.push(this.user.target_position);
+                    
+                    const duration = (targetLevel - currentLevel) * 18; // 18 месяцев на уровень
+                    const probability = Math.max(30, 90 - (targetLevel - currentLevel) * 10);
+                    
+                    console.log('🔧 Generated fallback path:', path);
+                    
+                    return {
+                        path: path,
+                        intermediate_positions: intermediatePositions,
+                        total_duration: duration,
+                        overall_probability: probability
+                    };
+                },
+
+                // Форматирование названий позиций
+                formatPositionName(position) {
+                    return position.split(' ').map(word => 
+                        word.charAt(0).toUpperCase() + word.slice(1)
+                    ).join(' ');
+                },
+
+                createCareerGraph(data) {
+                    const container = this.$refs.careerGraph;
+                    if (!container) return;
+
+                    // Перевіряємо дані
+                    if (!data || !data.nodes || data.nodes.length === 0) {
+                        console.error('Немає даних для візуалізації кар\'єрного шляху');
+                        return;
+                    }
+
+                    console.log('Career path data:', data);
+
+                    // Очищуємо контейнер
+                    d3.select(container).selectAll("*").remove();
+
+                    const width = container.clientWidth || 800;
+                    const height = 400;
+
+                    const svg = d3.select(container)
+                        .append('svg')
+                        .attr('width', width)
+                        .attr('height', height);
+
+                    const g = svg.append('g');
+
+                    // Створюємо симуляцію
+                    const simulation = d3.forceSimulation(data.nodes)
+                        .force('link', d3.forceLink(data.links).id(d => d.id).distance(100))
+                        .force('charge', d3.forceManyBody().strength(-300))
+                        .force('center', d3.forceCenter(width / 2, height / 2));
+
+                    // Зв'язки
+                    const link = g.append('g')
+                        .selectAll('line')
+                        .data(data.links)
+                        .enter().append('line')
+                        .attr('stroke', '#999')
+                        .attr('stroke-width', d => Math.sqrt(d.value));
+
+                    // Вузли
+                    const node = g.append('g')
+                        .selectAll('circle')
+                        .data(data.nodes)
+                        .enter().append('circle')
+                        .attr('r', d => d.importance * 8 + 15)
+                        .attr('fill', d => d.current ? '#10B981' : this.getNodeColor(d.importance))
+                        .attr('stroke', '#fff')
+                        .attr('stroke-width', 2)
+                        .style('cursor', 'pointer')
+                        .on('click', (event, d) => this.handleNodeClick(d));
+
+                    // Підписи
+                    const label = g.append('g')
+                        .selectAll('text')
+                        .data(data.nodes)
+                        .enter().append('text')
+                        .text(d => d.title)
+                        .attr('font-size', 12)
+                        .attr('text-anchor', 'middle')
+                        .attr('dy', -20);
+
+                    // Оновлення позицій
+                    simulation.on('tick', () => {
+                        link
+                            .attr('x1', d => d.source.x)
+                            .attr('y1', d => d.source.y)
+                            .attr('x2', d => d.target.x)
+                            .attr('y2', d => d.target.y);
+
+                        node
+                            .attr('cx', d => d.x)
+                            .attr('cy', d => d.y);
+
+                        label
+                            .attr('x', d => d.x)
+                            .attr('y', d => d.y);
+                    });
+                },
+
+                getNodeColor(importance) {
+                    const colors = {
+                        1: '#EF4444',
+                        2: '#F59E0B',
+                        3: '#3B82F6',
+                        4: '#8B5CF6'
+                    };
+                    return colors[importance] || '#6B7280';
+                },
+
+                async handleNodeClick(node) {
+                    this.selectedNode = node;
+                    this.careerPathSaved = false;
+
+                    try {
+                        const response = await this.apiCall(`/career/transition-path/${node.id}`);
+                        this.transitionPlan = response;
+                    } catch (error) {
+                        console.error('Помилка завантаження плану переходу:', error);
+                    }
+                },
+
+                async saveCareerPath() {
+                    if (!this.selectedNode) return;
+                    
+                    try {
+                        const currentPositionData = this.user?.current_position || 'Junior Developer';
+                        const targetPosition = this.selectedNode.title;
+                        
+                        await this.apiCall('/career/save-path', 'POST', {
+                            current_position: currentPositionData,
+                            target_position: targetPosition
+                        });
+                        
+                        this.careerPathSaved = true;
+                        this.showNotification('Успіх', 'Кар\'єрний план збережено!');
+                        
+                        // Сховати повідомлення через 3 секунди
+                        setTimeout(() => {
+                            this.careerPathSaved = false;
+                        }, 3000);
+                        
+                    } catch (error) {
+                        console.error('Помилка збереження кар\'єрного плану:', error);
+                        this.showError('Помилка', 'Не вдалося зберегти план');
+                    }
+                },
+
+                resetCareerGraph() {
+                    this.selectedNode = null;
+                    this.transitionPlan = {};
+                    this.careerPathSaved = false;
+                    // Не очищаємо careerNodes та careerLinks - вони загальні дані
+                    // Очищаємо тільки відфільтровані вузли
+                    this.filteredCareerNodes = [];
+                    // Перезавантажуємо дані
+                    this.loadCareerPath();
+                },
+
+                // Навички
+                async addSkill() {
+                    if (!this.profileNewSkill.name || !this.profileNewSkill.level) {
+                        this.showError('Помилка', 'Заповніть всі поля');
+                        return;
+                    }
+
+                    // Добавляем навык к списку в профиле
+                    this.profileForm.skills = this.profileForm.skills || [];
+                    this.profileForm.skills.push({
+                        name: this.profileNewSkill.name,
+                        level: parseInt(this.profileNewSkill.level)
+                    });
+
+                    // Зберігаємо профіль
+                    await this.updateProfile();
+
+                    // Очищаем форму добавления навыка
+                    this.profileNewSkill = {
+                        name: '',
+                        level: ''
+                    };
+                },
+
+                editSkill(index) {
+                    const newLevel = prompt('Новий рівень (0-100):', this.currentSkills[index].level);
+                    if (newLevel !== null) {
+                        const level = parseInt(newLevel);
+                        if (level >= 0 && level <= 100) {
+                            this.currentSkills[index].level = level;
+                            this.saveSkills();
+                        }
+                    }
+                },
+
+                deleteSkill(index) {
+                    if (confirm('Видалити навичку?')) {
+                        this.currentSkills.splice(index, 1);
+                        this.saveSkills();
+                    }
+                },
+
+                async saveSkills() {
+                    try {
+                        await this.apiCall('/skills/update', {
+                            method: 'POST',
+                            body: JSON.stringify({ skills: this.currentSkills })
+                        });
+                    } catch (error) {
+                        console.error('Помилка збереження навичок:', error);
+                    }
+                },
+
+                async analyzeGap() {
+                    if (!this.selectedTargetPosition) return;
+
+                    try {
+                        const response = await this.apiCall('/skills/gap-analysis', {
+                            method: 'POST',
+                            body: JSON.stringify({ target_position_id: this.selectedTargetPosition })
+                        });
+
+                        this.gapAnalysis = response;
+                    } catch (error) {
+                        console.error('Помилка gap analysis:', error);
+                    }
+                },
+
+                getGapSeverityClass(severity) {
+                    switch (severity) {
+                        case 'high': return 'bg-red-50 border-red-200';
+                        case 'medium': return 'bg-yellow-50 border-yellow-200';
+                        case 'low': return 'bg-orange-50 border-orange-200';
+                        case 'good': return 'bg-green-50 border-green-200';
+                        case 'advantage': return 'bg-blue-50 border-blue-200';
+                        default: return 'bg-gray-50 border-gray-200';
+                    }
+                },
+
+                getGapStatusText(gap) {
+                    switch (gap.status) {
+                        case 'exceeds_requirements': return `+${Math.abs(gap.gap)} переваги`;
+                        case 'meets_requirements': return 'Відповідає вимогам';
+                        case 'needs_improvement': return `${gap.gap} прогалина`;
+                        default: return 'Невідомо';
+                    }
+                },
+
+                getGapStatusColor(gap) {
+                    switch (gap.status) {
+                        case 'exceeds_requirements': return 'text-blue-600';
+                        case 'meets_requirements': return 'text-green-600';
+                        case 'needs_improvement': return 'text-red-600';
+                        default: return 'text-gray-600';
+                    }
+                },
+
+                addTrendingSkill(skill) {
+                    this.newSkill.name = skill.name;
+                    this.newSkill.category = skill.category;
+                    this.newSkill.level = 60;
+                },
+
+                // Симулятор
+                async runSimulation() {
+                    this.simulationLoading = true;
+                    try {
+                        // Використовуємо дані з профілю користувача та додаткові параметри
+                        const simulationData = {
+                            current_position: this.user.current_position,
+                            target_position: this.user.target_position,
+                            location: this.user.location,
+                            industry: this.user.industry,
+                            experience_level: this.user.experience_level,
+                            skills: this.user.skills || [],
+                            expected_salary: this.user.expected_salary,
+                            programming_skills: this.simulationParams.programming_skills || [],
+                            framework_skills: this.simulationParams.framework_skills || [],
+                            cloud_skills: this.simulationParams.cloud_skills || [],
+                            ai_skills: this.simulationParams.ai_skills || []
+                        };
+
+                        const response = await this.apiCall('/simulator/run', {
+                            method: 'POST',
+                            body: JSON.stringify(simulationData)
+                        });
+
+                        this.simulationResults = response;
+                    } catch (error) {
+                        this.showError('Помилка симуляції', error.message);
+                    } finally {
+                        this.simulationLoading = false;
+                    }
+                },
+
+                // Профіль
+                async updateProfile() {
+                    console.log('📝 Оновлення профілю...', this.profileForm);
+                    this.profileLoading = true;
+                    
+                    // Скидаємо прогноз зарплати щоб перегенерувати з новими навичками
+                    this.salaryPrediction = null;
+                    
+                    try {
+                        const response = await this.apiCall('/user/profile', {
+                            method: 'PUT',
+                            body: JSON.stringify(this.profileForm)
+                        });
+                        console.log('✅ Профіль оновлено успішно:', response);
+                        console.log('🔄 Old user data:', this.user);
+                        
+                        this.user = response;
+                        console.log('🆕 New user data:', this.user);
+                        this.showSuccess('Успіх', 'Профіль оновлено');
+                        
+                        // Автоматично оновлюємо кар'єрний шлях після змін у профілі
+                        if (this.user.current_position && this.user.target_position) {
+                            console.log('Profile updated, refreshing career path visualization...');
+                            await this.updateCareerVisualization();
+                            console.log('Career path visualization updated successfully');
+                        }
+                    } catch (error) {
+                        console.error('❌ Помилка оновлення профілю:', error);
+                        this.showError('Помилка', error.message);
+                    } finally {
+                        this.profileLoading = false;
+                    }
+                },
+
+                // Автосохранение профиля с задержкой для избежания частых запросов
+                debouncedProfileUpdate() {
+                    // Очищаем предыдущий таймер если он есть
+                    if (this.profileUpdateTimeout) {
+                        clearTimeout(this.profileUpdateTimeout);
+                    }
+                    
+                    // Устанавливаем новый таймер на 1 секунду
+                    this.profileUpdateTimeout = setTimeout(async () => {
+                        try {
+                            console.log('💾 Автосохранение профиля...', this.profileForm);
+                            const response = await this.apiCall('/user/profile', {
+                                method: 'PUT',
+                                body: JSON.stringify(this.profileForm)
+                            });
+                            
+                            this.user = response;
+                            console.log('✅ Профиль автоматически сохранен');
+                            
+                            // Автоматично оновлюємо кар'єрний шлях після автосохранения профілю
+                            if (this.user.current_position && this.user.target_position) {
+                                await this.updateCareerVisualization();
+                            }
+                            
+                            // Показываем тихое уведомление
+                            this.showToast('💾 Изменения сохранены');
+                        } catch (error) {
+                            console.error('❌ Ошибка автосохранения:', error);
+                            this.showError('Ошибка', 'Не удалось сохранить изменения');
+                        }
+                    }, 1000); // Задержка 1 секунда
+                },
+
+                // Показать тихое уведомление
+                showToast(message) {
+                    // Создаем элемент toast если его нет
+                    let toast = document.getElementById('toast');
+                    if (!toast) {
+                        toast = document.createElement('div');
+                        toast.id = 'toast';
+                        toast.className = 'fixed top-4 right-4 bg-green-500 text-white px-4 py-2 rounded shadow-lg transition-opacity duration-300 z-50';
+                        toast.style.opacity = '0';
+                        document.body.appendChild(toast);
+                    }
+                    
+                    toast.textContent = message;
+                    toast.style.opacity = '1';
+                    
+                    // Скрываем через 2 секунды
+                    setTimeout(() => {
+                        toast.style.opacity = '0';
+                    }, 2000);
+                },
+
+                addCareerGoal() {
+                    if (!this.newGoal.title) return;
+
+                    const goal = {
+                        id: Date.now(),
+                        title: this.newGoal.title,
+                        description: this.newGoal.description
+                    };
+
+                    if (!this.profileForm.career_goals) {
+                        this.profileForm.career_goals = [];
+                    }
+
+                    this.profileForm.career_goals.push(goal);
+
+                    this.newGoal = {
+                        title: '',
+                        description: ''
+                    };
+
+                    this.updateProfile();
+                },
+
+                removeSkill(index) {
+                    this.profileForm.skills.splice(index, 1);
+                    this.updateProfile();
+                },
+
+                editSkill(index) {
+                    this.editingSkillIndex = index;
+                    const skill = this.profileForm.skills[index];
+                    this.editingSkill = {
+                        name: skill.name,
+                        level: skill.level.toString()
+                    };
+                },
+
+                saveSkillEdit(index) {
+                    this.profileForm.skills[index] = {
+                        name: this.editingSkill.name,
+                        level: parseInt(this.editingSkill.level)
+                    };
+                    this.cancelSkillEdit();
+                    this.updateProfile();
+                },
+
+                cancelSkillEdit() {
+                    this.editingSkillIndex = -1;
+                    this.editingSkill = {
+                        name: '',
+                        level: ''
+                    };
+                },
+                
+                generateCareerPath() {
+                    if (this.careerPathSettings.startPosition && this.careerPathSettings.targetPosition) {
+                        // Використовуємо нову динамічну візуалізацію
+                        this.updateCareerVisualization();
+                        this.careerPathGenerated = true;
+                        this.careerPathSaved = false; // Скидаємо статус збереження при новій генерації
+                    }
+                },
+
+                async saveCurrentCareerPath() {
+                    if (!this.filteredCareerNodes.length || !this.careerPathSettings.startPosition || !this.careerPathSettings.targetPosition) {
+                        this.showError('Помилка', 'Спочатку побудуйте кар\'єрний шлях');
+                        return;
+                    }
+
+                    try {
+                        const startPosition = this.allPositions.find(p => p.id === this.careerPathSettings.startPosition);
+                        const targetPosition = this.allPositions.find(p => p.id === this.careerPathSettings.targetPosition);
+                        
+                        await this.apiCall('/career/save-path', 'POST', {
+                            current_position: startPosition.title,
+                            target_position: targetPosition.title
+                        });
+                        
+                        this.careerPathSaved = true;
+                        this.showNotification('Успіх', 'Кар\'єрний план збережено!');
+                        
+                        // Скидаємо статус через 3 секунди
+                        setTimeout(() => {
+                            this.careerPathSaved = false;
+                        }, 3000);
+                        
+                    } catch (error) {
+                        console.error('Помилка збереження кар\'єрного плану:', error);
+                        this.showError('Помилка', 'Не вдалося зберегти план');
+                    }
+                },
+
+                resetCareerGraph() {
+                    this.careerPathGenerated = false;
+                    this.careerPathSaved = false;
+                    this.filteredCareerNodes = [];
+                    this.careerPathSettings = {
+                        startPosition: '',
+                        targetPosition: ''
+                    };
+                },
+
+                // Графіки
+                createTrendsChart() {
+                    const canvas = this.$refs.trendsChart;
+                    if (!canvas || !this.dashboardData.market_trends) return;
+
+                    const ctx = canvas.getContext('2d');
+
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: this.dashboardData.market_trends,
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            },
+                            plugins: {
+                                legend: {
+                                    position: 'top'
+                                }
+                            }
+                        }
+                    });
+                },
+
+                // Модальні вікна
+                showError(title, message) {
+                    this.modalTitle = title;
+                    this.modalMessage = message;
+                    this.showModal = true;
+                },
+
+                showSuccess(title, message) {
+                    this.modalTitle = title;
+                    this.modalMessage = message;
+                    this.showModal = true;
+                },
+
+                // AI Чат консультант
+                async loadChatSuggestions() {
+                    try {
+                        const response = await this.apiCall('/chat/suggestions');
+                        this.chatSuggestions = response.suggestions || [];
+                    } catch (error) {
+                        console.error('Помилка завантаження швидких запитань:', error);
+                        this.chatSuggestions = [
+                            "Як почати кар'єру в IT?",
+                            "Які навички найбільш затребувані зараз?",
+                            "Як підготуватися до співбесіди?",
+                            "Як підвищити зарплату?"
+                        ];
+                    }
+                },
+
+                // Конкретні поради
+                async loadConcreteAdvice() {
+                    this.adviceLoading = true;
+                    try {
+                        const response = await this.apiCall('/career/concrete-advice');
+                        this.concreteAdvice = response;
+                    } catch (error) {
+                        console.error('Помилка завантаження порад:', error);
+                        this.showError('Помилка', 'Не вдалося завантажити поради');
+                    } finally {
+                        this.adviceLoading = false;
+                    }
+                },
+
+                async sendChatMessage() {
+                    if (!this.chatInput.trim()) return;
+                    
+                    const userMessage = {
+                        id: Date.now() + Math.random(),
+                        type: 'user',
+                        text: this.chatInput.trim(),
+                        timestamp: new Date()
+                    };
+
+                    this.chatHistory.push(userMessage);
+                    const currentInput = this.chatInput;
+                    this.chatInput = '';
+                    this.chatLoading = true;
+
+                    // Прокручуємо до низу
+                    this.$nextTick(() => {
+                        if (this.$refs.chatContainer) {
+                            this.$refs.chatContainer.scrollTop = this.$refs.chatContainer.scrollHeight;
+                        }
+                    });
+
+                    try {
+                        const response = await this.apiCall('/chat/message', {
+                            method: 'POST',
+                            body: JSON.stringify({ message: currentInput })
+                        });
+
+                        const botMessage = {
+                            id: Date.now() + Math.random(),
+                            type: 'bot',
+                            text: response.response,
+                            timestamp: new Date()
+                        };
+
+                        this.chatHistory.push(botMessage);
+                    } catch (error) {
+                        console.error('Помилка чату:', error);
+                        const errorMessage = {
+                            id: Date.now() + Math.random(),
+                            type: 'bot',
+                            text: 'Вибачте, сталася помилка. Спробуйте ще раз пізніше. 🔧',
+                            timestamp: new Date()
+                        };
+                        this.chatHistory.push(errorMessage);
+                    } finally {
+                        this.chatLoading = false;
+                        // Прокручуємо до низу після отримання відповіді
+                        this.$nextTick(() => {
+                            if (this.$refs.chatContainer) {
+                                this.$refs.chatContainer.scrollTop = this.$refs.chatContainer.scrollHeight;
+                            }
+                        });
+                    }
+                },
+
+                sendSuggestedMessage(suggestion) {
+                    this.chatInput = suggestion;
+                    this.sendChatMessage();
+                },
+
+                formatTime(timestamp) {
+                    return new Date(timestamp).toLocaleTimeString('uk-UA', {
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                },
+
+                closeModal() {
+                    this.showModal = false;
+                    this.modalTitle = '';
+                    this.modalMessage = '';
+                },
+
+                // Helper methods для відображення даних
+                getLocationName(location) {
+                    const locations = {
+                        'kyiv': 'Київ',
+                        'lviv': 'Львів', 
+                        'kharkiv': 'Харків',
+                        'odesa': 'Одеса',
+                        'dnipro': 'Дніпро',
+                        'remote': 'Віддалено'
+                    };
+                    return locations[location] || location;
+                },
+
+                getIndustryName(industry) {
+                    const industries = {
+                        'fintech': 'Фінтех',
+                        'banking': 'Банківництво',
+                        'gaming': 'Ігрова індустрія',
+                        'ai': 'Штучний інтелект',
+                        'healthcare': 'Медицина',
+                        'education': 'Освіта',
+                        'ecommerce': 'E-commerce',
+                        'saas': 'SaaS'
+                    };
+                    return industries[industry] || industry;
+                }
+            },
+
+            watch: {
+                activeTab(newTab) {
+                    if (newTab === 'career-path') {
+                        this.$nextTick(() => {
+                            // Завантажуємо кар'єрний шлях при переході на вкладку
+                            this.loadCareerPath();
+                        });
+                    } else if (newTab === 'chat') {
+                        this.$nextTick(() => {
+                            this.loadChatSuggestions();
+                        });
+                    }
+                },
+                
+                // Слідкуємо за змінами позицій користувача
+                'user.current_position': function(newVal) {
+                    if (this.activeTab === 'career-path' && newVal) {
+                        this.loadCareerPath();
+                    }
+                },
+                
+                'user.target_position': function(newVal) {
+                    if (this.activeTab === 'career-path' && newVal) {
+                        this.loadCareerPath();
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

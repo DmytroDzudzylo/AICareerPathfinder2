@@ -1,0 +1,327 @@
+/* AI Career Pathfinder - Цветовая схема "Природный путь" */
+
+:root {
+  /* Основная цветовая гамма */
+  --forest-green: #2E4600;     /* Зеленый лес - основной темный */
+  --dense-grass: #486B00;      /* Густая трава - акцентный зеленый */
+  --fresh-lime: #A2C523;       /* Лайм - яркий акцент */
+  --earth-brown: #7D4427;      /* Земля - коричневый акцент */
+  
+  /* Дополнительные оттенки */
+  --forest-light: #3a5a00;     /* Светлее основного */
+  --forest-dark: #1f2e00;      /* Темнее основного */
+  --grass-light: #5a7d00;      /* Светлее травы */
+  --lime-light: #b5d444;       /* Светлее лайма */
+  --lime-dark: #8db01c;        /* Темнее лайма */
+  --earth-light: #9a5533;      /* Светлее земли */
+  
+  /* Нейтральные цвета */
+  --white: #ffffff;
+  --light-gray: #f8f9fa;
+  --gray: #6c757d;
+  --dark-gray: #343a40;
+  --black: #000000;
+  
+  /* Семантические цвета */
+  --success: var(--dense-grass);
+  --warning: var(--fresh-lime);
+  --danger: var(--earth-brown);
+  --info: var(--forest-green);
+  --primary: var(--forest-green);
+  --secondary: var(--dense-grass);
+}
+
+/* Основные стили для body и контейнеров */
+body {
+  background: linear-gradient(135deg, var(--light-gray) 0%, var(--white) 100%) !important;
+  color: var(--dark-gray) !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+
+.bg-primary {
+  background-color: var(--forest-green) !important;
+}
+
+.bg-secondary {
+  background-color: var(--dense-grass) !important;
+}
+
+.bg-accent {
+  background-color: var(--fresh-lime) !important;
+  color: var(--forest-dark) !important;
+}
+
+.bg-earth {
+  background-color: var(--earth-brown) !important;
+}
+
+/* Текстовые цвета */
+.text-primary {
+  color: var(--forest-green) !important;
+}
+
+.text-secondary {
+  color: var(--dense-grass) !important;
+}
+
+.text-accent {
+  color: var(--fresh-lime) !important;
+}
+
+.text-earth {
+  color: var(--earth-brown) !important;
+}
+
+/* Кнопки */
+.btn-primary {
+  background-color: var(--forest-green) !important;
+  border-color: var(--forest-green) !important;
+  color: var(--white) !important;
+}
+
+.btn-primary:hover {
+  background-color: var(--forest-light);
+  border-color: var(--forest-light);
+}
+
+.btn-secondary {
+  background-color: var(--dense-grass) !important;
+  border-color: var(--dense-grass) !important;
+  color: var(--white) !important;
+}
+
+.btn-secondary:hover {
+  background-color: var(--grass-light);
+  border-color: var(--grass-light);
+}
+
+.btn-accent {
+  background-color: var(--fresh-lime);
+  border-color: var(--fresh-lime);
+  color: var(--forest-dark);
+  font-weight: 600;
+}
+
+.btn-accent:hover {
+  background-color: var(--lime-dark);
+  border-color: var(--lime-dark);
+  color: var(--white);
+}
+
+.btn-earth {
+  background-color: var(--earth-brown);
+  border-color: var(--earth-brown);
+  color: var(--white);
+}
+
+.btn-earth:hover {
+  background-color: var(--earth-light);
+  border-color: var(--earth-light);
+}
+
+/* Карточки и панели */
+.card {
+  border: 1px solid rgba(46, 70, 0, 0.1);
+  box-shadow: 0 4px 6px rgba(46, 70, 0, 0.1);
+}
+
+.card-header {
+  background: linear-gradient(90deg, var(--forest-green), var(--dense-grass));
+  color: var(--white);
+  border-bottom: 1px solid rgba(46, 70, 0, 0.2);
+}
+
+/* Навигация */
+.navbar {
+  background: linear-gradient(90deg, var(--forest-green), var(--dense-grass)) !important;
+}
+
+/* Переопределение Tailwind CSS */
+.bg-blue-500, .bg-blue-600, .bg-blue-700 {
+  background-color: var(--forest-green) !important;
+}
+
+.text-blue-500, .text-blue-600, .text-blue-700 {
+  color: var(--forest-green) !important;
+}
+
+.border-blue-500, .border-blue-600, .border-blue-700 {
+  border-color: var(--forest-green) !important;
+}
+
+.navbar-brand, .nav-link {
+  color: var(--white) !important;
+}
+
+.nav-link:hover {
+  color: var(--fresh-lime) !important;
+}
+
+/* Формы */
+.form-control {
+  border-color: rgba(46, 70, 0, 0.3);
+}
+
+.form-control:focus {
+  border-color: var(--dense-grass);
+  box-shadow: 0 0 0 0.2rem rgba(72, 107, 0, 0.25);
+}
+
+/* Прогресс-бары */
+.progress {
+  background-color: rgba(46, 70, 0, 0.1);
+}
+
+.progress-bar {
+  background: linear-gradient(90deg, var(--dense-grass), var(--fresh-lime));
+}
+
+/* Бейджи */
+.badge-primary {
+  background-color: var(--forest-green);
+}
+
+.badge-secondary {
+  background-color: var(--dense-grass);
+}
+
+.badge-accent {
+  background-color: var(--fresh-lime);
+  color: var(--forest-dark);
+}
+
+.badge-earth {
+  background-color: var(--earth-brown);
+}
+
+/* Алерты */
+.alert-success {
+  background-color: rgba(72, 107, 0, 0.1);
+  border-color: var(--dense-grass);
+  color: var(--forest-dark);
+}
+
+.alert-warning {
+  background-color: rgba(162, 197, 35, 0.1);
+  border-color: var(--fresh-lime);
+  color: var(--forest-dark);
+}
+
+.alert-danger {
+  background-color: rgba(125, 68, 39, 0.1);
+  border-color: var(--earth-brown);
+  color: var(--earth-brown);
+}
+
+.alert-info {
+  background-color: rgba(46, 70, 0, 0.1);
+  border-color: var(--forest-green);
+  color: var(--forest-green);
+}
+
+/* Навыки и теги */
+.skill-tag {
+  background: linear-gradient(45deg, var(--dense-grass), var(--fresh-lime));
+  color: var(--white);
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-block;
+  margin: 0.25rem;
+  box-shadow: 0 2px 4px rgba(46, 70, 0, 0.2);
+}
+
+.skill-tag:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(46, 70, 0, 0.3);
+}
+
+/* Графики и диаграммы */
+.chart-container {
+  background: var(--white);
+  border: 1px solid rgba(46, 70, 0, 0.1);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  box-shadow: 0 4px 6px rgba(46, 70, 0, 0.1);
+}
+
+/* Кастомные цвета для графиков */
+.chart-color-primary { color: var(--forest-green); }
+.chart-color-secondary { color: var(--dense-grass); }
+.chart-color-accent { color: var(--fresh-lime); }
+.chart-color-earth { color: var(--earth-brown); }
+
+/* Специальные классы для зарплатных данных */
+.salary-card {
+  background: linear-gradient(135deg, var(--white), rgba(162, 197, 35, 0.05));
+  border-left: 4px solid var(--fresh-lime);
+}
+
+.career-path-node {
+  background: var(--white);
+  border: 3px solid var(--dense-grass);
+  color: var(--forest-green);
+}
+
+.career-path-node.active {
+  background: var(--fresh-lime);
+  border-color: var(--forest-green);
+  color: var(--forest-dark);
+}
+
+.career-path-edge {
+  stroke: var(--dense-grass);
+  stroke-width: 2;
+}
+
+/* Анимации и переходы */
+.transition-natural {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(46, 70, 0, 0.15);
+}
+
+/* Кастомные скроллбары */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--light-gray);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--dense-grass);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--forest-green);
+}
+
+/* Респонсивные утилиты */
+@media (max-width: 768px) {
+  .card {
+    margin-bottom: 1rem;
+  }
+  
+  .skill-tag {
+    font-size: 0.75rem;
+    padding: 0.125rem 0.5rem;
+  }
+}
+
+/* Темная тема (опционально) */
+@media (prefers-color-scheme: dark) {
+  .card {
+    background-color: rgba(46, 70, 0, 0.05);
+  }
+  
+  .skill-tag {
+    background: linear-gradient(45deg, var(--forest-light), var(--lime-dark));
+  }
+}

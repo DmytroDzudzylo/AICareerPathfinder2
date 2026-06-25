@@ -1,0 +1,33 @@
+# === Секрети та конфіденційні дані ===
+.env
+cookies.txt
+cookies_new.txt
+
+# === Бази даних (SQLite) ===
+*.db
+*.sqlite3
+career_pathfinder.db
+users.db
+
+.idea/
+node_modules/
+server.lock
+
+# === Python (залежності та кеш) ===
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+*.log
+
+# === IDE / Visual Studio / VS Code кеш ===
+.vs/
+.vscode/
+*.suo
+*.user
+*.sln.docstates

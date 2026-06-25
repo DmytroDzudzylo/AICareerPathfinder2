@@ -1,0 +1,15 @@
+[15:27:39] [INFO] STARTING COMPREHENSIVE TESTING
+[15:27:39] [INFO] ============================================================
+[15:27:39] [INFO] === TESTING USER: alex.frontend@test.com ===
+[15:27:41] [INFO] POST /api/auth/register -> 400
+[15:27:41] [ERROR] ERROR: {"error":"\u041a\u043e\u0440\u0438\u0441\u0442\u0443\u0432\u0430\u0447 \u0437 \u0442\u0430\u043a\u0438\u043c email \u0432\u0436\u0435 \u0456\u0441\u043d\u0443\u0454"}
+
+[15:27:41] [ERROR] Registration FAILED
+[15:27:41] [INFO] === TESTING USER: maria.devops@test.com ===
+[15:27:43] [INFO] POST /api/auth/register -> 400
+[15:27:43] [ERROR] ERROR: {"error":"\u041a\u043e\u0440\u0438\u0441\u0442\u0443\u0432\u0430\u0447 \u0437 \u0442\u0430\u043a\u0438\u043c email \u0432\u0436\u0435 \u0456\u0441\u043d\u0443\u0454"}
+
+[15:27:43] [ERROR] Registration FAILED
+[15:27:43] [INFO] ============================================================
+[15:27:43] [INFO] TESTING COMPLETED
+[15:27:43] [ERROR] OVERALL RESULT: SOME TESTS FAILED
